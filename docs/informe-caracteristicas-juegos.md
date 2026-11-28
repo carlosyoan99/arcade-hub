@@ -105,7 +105,7 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 
 | Comando | Resultado |
 | --- | --- |
-| `npm test` (Vitest) | **40 archivos / 444 tests** en verde |
+| `npm test` (Vitest) | **41 archivos / 455 tests** en verde |
 | `npm test -w @arcade/server` | **11/11** |
 | `npm test -w @arcade/protocol` | **2/2** |
 | `npm run typecheck` | limpio |
@@ -115,11 +115,23 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 
 **Regresiones del usuario cerradas:** ajuste a pantalla y pantalla completa (`2a4e303`), capturas de los 32 juegos (`4b91c49`, `2a4e303`), temas claro/oscuro/retro (`2a4e303`), bindings que hacían inalcanzables acciones básicas — hard drop, hold, turbo, armas, diagonales, cartas — (`2a4e303`), y pérdidas de mecánicas por juego (`916aa55`, `ef9e2a0`, `bde70e8`, `74b1da8`, `4b15b79`).
 
-**Valoración:** no se promociona a `rc`. La versión permanece en **`0.2.0-beta.0`**. Quedan abiertos, documentados y sin resolver a la espera de tu decisión:
-1. P2 humano de Puyo Puyo: requiere enrutado de entrada por slot en el host, fuera del contrato actual del juego; se dejó `players:[1]` de forma explícita.
+**Valoración:** no se promociona a `rc`. La versión permanece en **`0.2.0-beta.0`**. De los cinco puntos abiertos, los puntos 2, 3 y 4 están cerrados con evidencia; los puntos 1 y 5 tienen una decisión propuesta que requiere tu aprobación:
+1. P2 humano de Puyo Puyo: **DECISIÓN: diferir a v1.1.** Requiere enrutado de entrada por slot en el host y `rules.winner` de dos jugadores, fuera del contrato actual del juego; añadir acciones `p2*` sin bindings repetiría el P0 ya corregido. Se mantiene `players:[1]` con CPU y la decisión queda registrada para aprobación del usuario.
 2. Letterbox estricto por juego: **CERRADO** (`5bb9a6d`) — `GAME_VIEWPORTS` y `viewportFor(id)` en `engine/src/games/index.ts` declaran los 32 mundos lógicos (Pong 960×600, Flappy 480×640, Centipede 640×480, etc.; cada entrada cita la constante exportada o las líneas del `render` que la verifican). `engine/demo/main.ts` usa ese viewport al crear `createCanvasRenderer` y al capturar miniaturas; `captureThumbnail` acepta la opción `viewport` y escala sin deformar con `computeLetterbox`. Evidencia: `npm test` **41 archivos / 454 tests** en verde (nuevos tests de los 32 viewports y del viewport en miniaturas); `npm run test:e2e` **19/19** en Firefox (nuevo caso `#game/pong` 960×600 y `#game/flappy` 480×640; letterbox y fullscreen de Pong ajustados); `npm run typecheck` limpio; `npm run build:hub` OK; golden hash intacto.
-3. Reglas de logros por juego: el servicio `progressTrackingPlugin` ya existe, pero aún no hay declaraciones de logros por título (solo el motor y el store).
-4. Efectos `engineSound` emitidos por los juegos de conducción aún no tienen preset dedicado en el mapa de audio.
-5. Prueba manual de 10 minutos online (la E2E cubre 600 ticks automatizados).
+3. Reglas de logros por juego: **CERRADO** — `engine/src/game/achievement-rules.ts` declara 62 reglas para los 32 títulos; `installAchievements()` cablea el `progressTrackingPlugin` con esas reglas en `engine/demo/main.ts` (evidencia detallada abajo).
+4. Efectos `engineSound` del motor: **CERRADO** — `DEFAULT_AUDIO_MAPPING` en `engine/src/audio/manager.ts` añade `engineSound→blip` y los eventos nuevos (`formationShift`, `enemyJoust`, `boardClear`, `dig`, `card`, `boss`, `turbo`); test en `engine/test/audio.test.ts` (10/10).
+5. Prueba manual de 10 minutos online: **DECISIÓN PENDIENTE DE APROBACIÓN**. No se puede ejecutar desde este entorno (requiere dos personas o un plantel de pruebas). La E2E cubre 600 ticks con dos clientes y 19 hashes sin desync. Propuesta: aceptar la E2E como evidencia para `beta` y condicionar `rc` a esa sesión manual; alternativamente, ampliar la E2E a 36 000 ticks (10 min simulados) y usarla como sustituto. Necesito tu elección.
+
+**Evidencia del punto 3 (cerrado):**
+
+| Prueba | Resultado |
+| --- | --- |
+| `engine/src/game/achievement-rules.ts` | `ACHIEVEMENT_RULES`: 32 juegos, 62 reglas (1–3 por juego); ids legacy recuperados de `docs/auditoria/*.md` (`ou_first_race`, `clean_lap`, `champion`, `pacman_*`, `bt_*`, `dk_*`, `digdug_*`, `frogger_*`, `qbert_*`, `bomberman_*`, `cellswarm_*`, `neon_*`, `paperboy_*`, `pole_position`…). Cero lógica de juego: solo declaración de datos. |
+| API y cableado | `achievementRulesFor()` e `installAchievements()` exportados desde `engine/src/index.ts`; `engine/demo/main.ts` sustituye el `progressTrackingPlugin` genérico por `installAchievements(game.id, mode)`. El instalador vive en la raíz pública para no violar el grafo `game/ ↛ store/`. |
+| `engine/test/achievement-rules.test.ts` | **6/6** en verde: 32 ids con reglas válidas y únicas, eventos realmente emitidos por cada juego, IA sin desbloqueos ni contadores, regla `count` tras N eventos, ids duplicados sin doble desbloqueo y `summary()` determinista. |
+| `npm test` (validación final) | **41 archivos / 455 tests** en verde, incluidos los 6 tests nuevos de logros. |
+| `npm run typecheck` (validación final) | Limpio; comprobación adicional aislada de los tres archivos de este punto con las opciones de `engine/tsconfig.json`, también limpia. |
+
+Las reglas que sustituyen un logro legacy no expresable con `AchievementRule` (sin evento de "salto", "muerte", "perfección" o tiempo) llevan `description` con la aproximación en el archivo de reglas y se listan como **por verificar** en el informe de entrega; ninguna inventa eventos: todas usan eventos reales del juego correspondiente.
 
 Estos puntos son de alcance/pulido, no bloquean la funcionalidad ya verificada, pero justifican mantener el estado beta y no dar nada por terminado hasta que los valoremos.

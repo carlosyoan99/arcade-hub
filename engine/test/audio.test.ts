@@ -6,7 +6,12 @@ import { createRNG } from '../src/core/rng.js';
 import { createScheduler } from '../src/core/scheduler.js';
 import { createActionState } from '../src/input/actions.js';
 import { eventFanoutPlugin } from '../src/render/event-fanout.js';
-import { AUDIO_SERVICE, audioPlugin, createAudioManager } from '../src/audio/manager.js';
+import {
+  AUDIO_SERVICE,
+  audioPlugin,
+  createAudioManager,
+  DEFAULT_AUDIO_MAPPING,
+} from '../src/audio/manager.js';
 import { createMusic } from '../src/audio/music.js';
 import { createAudio, createSynth, type AudioSink } from '../src/audio/synth.js';
 
@@ -44,6 +49,23 @@ function fakeSink(initialState = 'suspended') {
   };
   return sink;
 }
+
+describe('eventos modernos del motor', () => {
+  it('engineSound y los eventos de feedback tienen preset', () => {
+    for (const event of [
+      'engineSound',
+      'dig',
+      'card',
+      'boss',
+      'turbo',
+      'formationShift',
+      'enemyJoust',
+      'boardClear',
+    ]) {
+      expect(DEFAULT_AUDIO_MAPPING[event], `${event} sin sonido`).toBeDefined();
+    }
+  });
+});
 
 describe('synth en Node', () => {
   it('createAudio es inerte y nunca lanza sin AudioContext', async () => {

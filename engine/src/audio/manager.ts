@@ -31,6 +31,10 @@ export const DEFAULT_AUDIO_MAPPING: Readonly<Record<string, AudioRule>> = {
   menu: 'click',
   click: 'click',
   start: 'blip',
+  engineSound: 'blip',
+  formationShift: 'click',
+  enemyJoust: 'hit',
+  boardClear: 'coin',
   // Juice transversal (eventos emitidos por los juegos, presets del synth).
   dig: 'click',
   card: 'coin',
