@@ -117,7 +117,7 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 
 **Valoración:** no se promociona a `rc`. La versión permanece en **`0.2.0-beta.0`**. Quedan abiertos, documentados y sin resolver a la espera de tu decisión:
 1. P2 humano de Puyo Puyo: requiere enrutado de entrada por slot en el host, fuera del contrato actual del juego; se dejó `players:[1]` de forma explícita.
-2. Letterbox estricto por juego: la vista usa un mundo lógico compartido 1024×700 (cubierto por E2E), no el `width/height` declarado de cada juego.
+2. Letterbox estricto por juego: **CERRADO** (`5bb9a6d`) — `GAME_VIEWPORTS` y `viewportFor(id)` en `engine/src/games/index.ts` declaran los 32 mundos lógicos (Pong 960×600, Flappy 480×640, Centipede 640×480, etc.; cada entrada cita la constante exportada o las líneas del `render` que la verifican). `engine/demo/main.ts` usa ese viewport al crear `createCanvasRenderer` y al capturar miniaturas; `captureThumbnail` acepta la opción `viewport` y escala sin deformar con `computeLetterbox`. Evidencia: `npm test` **41 archivos / 454 tests** en verde (nuevos tests de los 32 viewports y del viewport en miniaturas); `npm run test:e2e` **19/19** en Firefox (nuevo caso `#game/pong` 960×600 y `#game/flappy` 480×640; letterbox y fullscreen de Pong ajustados); `npm run typecheck` limpio; `npm run build:hub` OK; golden hash intacto.
 3. Reglas de logros por juego: el servicio `progressTrackingPlugin` ya existe, pero aún no hay declaraciones de logros por título (solo el motor y el store).
 4. Efectos `engineSound` emitidos por los juegos de conducción aún no tienen preset dedicado en el mapa de audio.
 5. Prueba manual de 10 minutos online (la E2E cubre 600 ticks automatizados).
