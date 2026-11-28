@@ -1,34 +1,25 @@
 # TODO — Arcade Engine
 
-> Estado: F0-F4, F5 y F7 (migración) completados; F6 pulido pendiente. Hub legacy retirado el 26-nov-2026 (referencia histórica en `docs/`).
+> Estado: **F0-F7 completados y validados**. Versión `1.0.0-rc.0` (pre-release; `1.0.0` definitiva tras verificar el despliegue en GitHub Pages). Hub legacy retirado el 26-nov-2026 (referencia histórica en `docs/`).
 
 ## Hecho
 
-- **F0 Fundamentos:** bucle de paso fijo, clock, RNG sembrable, scheduler, eventos, snapshot/restore/hash, acciones nombradas, entrada virtual (incluye puntero y `axis`), headless runner, plugins nativos, servicios de `math`, `grid`, `collision` y `pathfinding`.
-- **F1 Presentación:** canvas2d/DPR/letterbox, cámara, sprites, partículas, fanout de eventos, synth/music/manager de audio, shell/HUD/help/settings, storage versionado, scores por modo y achievements. Demo visual Vite.
+- **F0 Fundamentos:** bucle de paso fijo, clock, RNG sembrable, scheduler, eventos, snapshot/restore/hash, acciones nombradas, entrada virtual (puntero, `axis`), headless runner, plugins nativos, servicios de `math`, `grid`, `collision` y `pathfinding`.
+- **F1 Presentación:** canvas2d/DPR/letterbox, cámara, sprites, partículas, fanout de eventos, synth/music/manager de audio, shell/HUD/help/settings, storage versionado, scores por modo y achievements.
 - **F2 Primeros juegos:** Pong y Flappy Bird como validación del contrato.
-- **F3 IA neuronal:** MLP, cerebros v1 con checksum, neuroevolución, agentes, sensores, brain-store, trainer headless con validación honesta y dificultad por checkpoints.
-- **F4 / F7 Migración:** los **32 juegos** del hub migrados e integrados en `engine/src/games/index.ts` (`dbf6401`). Cada juego tiene curva de dificultad, patrones, eventos de juice, `observe()` y tests propios. Simplificaciones iniciales eliminadas por instrucción del usuario; Pole Position corregido para poder clasificar.
-- **Progresión y variedad:** curvas declarativas, DDA oculto acotado, selector de patrones con bolsa y veto.
-- **Correcciones B1-B8:** aplicadas en las versiones migradas; el registro histórico está en `docs/Arcade Hub — investigación completa.md`.
-- **F5 Online:** servidor de salas `ws` + lockstep determinista en `engine/src/net/` y `server/`.
-- **Retirada del legacy:** HUB nuevo sin iframes publicado en la raíz con los meta/SEO, código viejo eliminado; ver `docs/plan-retirada-legacy.md`.
-- **Documentación:** DDT F0/F1/F2/F3/F5, investigación de dificultad, decisiones de skills, README/AGENTS/CLAUDE/CONTRIBUTING actualizados; auditorías obsoletas eliminadas.
-- **Grafo de imports automatizado:** `engine/test/import-graph.test.ts` hace cumplir la frontera de dependencias de `sim/ai/progression/core/game/games/render/audio/net` (8 tests en verde).
+- **F3 IA neuronal:** MLP, cerebros v1 con checksum, neuroevolución, agentes, sensores, brain-store, trainer headless con validación honesta, dificultad por checkpoints conectada a la UI (Fácil/Normal/Difícil).
+- **F4 / F7 Migración:** los **32 juegos** del hub migrados, con `render`, curva de dificultad, patrones, eventos de juice, `observe()` y tests propios. Simplificaciones iniciales eliminadas; Pole Position corregido para poder clasificar.
+- **Correcciones B1-B8** y bugs nuevos (Tempest `spawnTimer`, Dig Dug sin cota, hitboxes, timers en pausa/reinicio), con evidencia en `docs/Arcade Hub — investigación completa.md`.
+- **Progresión y variedad:** curvas declarativas, DDA oculto acotado, selector de patrones con bolsa y veto; `ctx.progression.observe()` conectado.
+- **F5 Online:** servidor `ws`, protocolo unificado en el workspace `protocol/`, lockstep con input delay, salas 2-4 jugadores y espectadores, detección de desync.
+- **F6 Pulido:** HUB minimalista sin iframes con SEO, foco visible, `aria-live` y `prefers-reduced-motion`; render de los 32 juegos sin mutar estado; input real de teclado/gamepad/táctil; puntero virtual usado por Missile Command; selectors de dificultad.
+- **Calidad:** grafo de imports automatizado, E2E real en Firefox (Playwright), 348 tests Vitest + 11 servidor + 2 protocolo, `tsc` limpio, builds de librería y HUB.
+- **Retirada del legacy:** código viejo eliminado; ver `docs/plan-retirada-legacy.md` (rollback con `git revert`).
+- **Documentación:** `docs/arquitectura.md`, DDT F0/F1/F2/F3/F5, investigación de dificultad, decisiones de skills, README/AGENTS/CLAUDE/CONTRIBUTING/TODO.
 
-**Validado:** 334 tests del engine + tests del servidor en verde, `tsc` limpio, build de librería y del HUB OK. Golden hash `600:3336926330:e22d095e-20`. Rollback de la retirada: `git revert <hash-del-commit>`.
-
-## En curso
-
-1. ✅ Auditoría de bugs en los juegos migrados con evidencia `archivo:línea`; B1-B8 y los bugs nuevos corregidos.
-2. ✅ Aplicación de la revisión documental (números actualizados, banner histórico, `docs/arquitectura.md`, DDT F5).
-3. ✅ Render visual de los 32 juegos, verificado sin mutación de estado (`engine/test/render-all.test.ts`).
-4. ✅ HUB nuevo servido desde `engine/` y publicado en la raíz, sin iframes.
-5. ✅ F5 online: `server/` + `engine/src/net/` según `docs/DDT-F5-online.md`.
-6. ✅ Retirada del Hub legacy y actualización de D9/DDT-F0.
+**Validado:** golden hash `600:3336926330:e22d095e-20`; 0 `<iframe>` en la raíz; 5/5 tests E2E (incluye relay de 600 ticks sin desync).
 
 ## Pendiente
 
-1. F6 pulido: revisión de rendimiento y accesibilidad con las skills `accessibility`, `playwright-best-practices` y `game-feel`.
-2. Cerrar D1 (nombre), revisar D3/D8 con el DDT F5 y actualizar la matriz D1-D9.
-3. Extender `InputFrame` con puntero para que Missile Command use ratón/stick/táctil en replay/headless.
+1. Verificar el despliegue en GitHub Pages tras el push a `main` y promocionar `1.0.0-rc.0` → `1.0.0`.
+2. Prueba manual de 10 minutos de Pong/Snake/Tetris online (la E2E cubre 600 ticks automatizados; falta la sesión humana).

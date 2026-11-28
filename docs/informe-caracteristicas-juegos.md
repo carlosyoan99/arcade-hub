@@ -42,24 +42,24 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 
 | Juego | P0 | P1 | P2 | Estado |
 | --- | --- | --- | --- | --- |
-| Asteroids | Platillos voladores ausentes (brecha heredada) | — | — | Corrección en curso |
+| Asteroids | Platillos voladores ausentes (brecha heredada) | — | — | ✅ corregido (`ef9e2a0`) |
 | Bomberman | — | Récords/logros sin wiring; `hazard` sin uso | — | Auditado |
 | Breakout | — | Subir de nivel al vaciar tablero; anti-stuck 5 s | — | Corrección en curso |
-| Burger Time | — | `progress` por hamburguesa satura la curva | — | Corrección en curso |
-| Cell Swarm | `eject`/`boost` sin entrada (HUB) | Puntero ignorado; `gained` no se reinicia; récords | — | Corrección en curso |
+| Burger Time | — | `progress` por hamburguesa satura la curva | — | ✅ corregido (`bde70e8`) |
+| Cell Swarm | `eject`/`boost` sin entrada (HUB) | Puntero ignorado; `gained` no se reinicia; récords | — | ✅ corregido (`2a4e303`, `bde70e8`); récords pendientes |
 | Centipede | Ninguno | — | — | Auditado |
-| Columns | `hardDrop` inalcanzable (HUB: `Space→rotate`) | 20 gemas vs 25; especiales en pieza | — | Corrección en curso |
+| Columns | `hardDrop` inalcanzable (HUB: `Space→rotate`) | 20 gemas vs 25; especiales en pieza | — | ✅ motor corregido (`916aa55`); bindings en curso |
 | Defender | `hyperspace`/`nuclear` sin entrada (HUB); `bomb` solo mando | Juice en colisiones | — | Corrección en curso |
-| Dig Dug | — | Evento `dig` muerto; `hazard` sin uso | — | Corrección en curso |
-| Dino Runner | — | Margen de colisión de 6 px perdido | Ritmo de spawn | Corrección en curso |
-| Donkey Kong | — | Ambigüedad ↑/salto (separar `jump`) | — | Corrección en curso |
+| Dig Dug | — | Evento `dig` muerto; `hazard` sin uso | — | ✅ corregido (`bde70e8`) |
+| Dino Runner | — | Margen de colisión de 6 px perdido | Ritmo de spawn | ✅ motor corregido (`916aa55`) |
+| Donkey Kong | — | Ambigüedad ↑/salto (separar `jump`) | — | ✅ corregido (`bde70e8`) |
 | Double Dragon | `punch`/`kick`/`combo` sin entrada (HUB) | Armas/pickups ya presentes | — | Corrección en curso |
 | Flappy Bird | Sin P0 reportado | — | — | Piloto (auditoría ligera) |
 | Frogger | — | Bonus aleatorio perdido; `hazard` sin uso | — | Corrección en curso |
-| Galaga | Formación no oscila; no toca el borde | — | — | Corrección en curso |
-| Gradius | `activatePower()` regala SPD/+100 sin cápsula | — | — | Corrección en curso |
-| Joust | — | Sin wrapping horizontal; spawn gradual | Justas entre enemigos | Corrección en curso |
-| Missile Command | Ciudades destruidas resucitan por oleada | Sin ciudades de reserva ni multiplicador | — | Corrección en curso |
+| Galaga | Formación no oscila; no toca el borde | — | — | ✅ corregido (`ef9e2a0`) |
+| Gradius | `activatePower()` regala SPD/+100 sin cápsula | — | — | ✅ corregido (`ef9e2a0`) |
+| Joust | — | Sin wrapping horizontal; spawn gradual | Justas entre enemigos | ✅ motor corregido (`916aa55`) |
+| Missile Command | Ciudades destruidas resucitan por oleada | Sin ciudades de reserva ni multiplicador | — | ✅ corregido (`ef9e2a0`) |
 | Moon Patrol | `fireUp` inalcanzable (HUB) | Juice en impactos | — | Corrección en curso |
 | Neon Nexus | `card1..3`/tienda sin entrada; `offerPending` bloqueaba | Tienda permanente desconectada | — | **Corregido en motor**; bindings en curso |
 | Out Run | `turbo` inalcanzable (HUB) | Logros, sonido de motor, colores rivales | Proyección de carretera | **Corregido en motor**; bindings en curso |
@@ -73,7 +73,7 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 | Snake | — | `tapAction='primary'` no registrado; Espacio ya no pausa | Comida sesgada por patrones | Corrección en curso |
 | Space Invaders | Ninguno (B1 resuelto) | — | — | Auditado |
 | Tempest | Ninguno (B1/B6/B7 resueltos) | — | — | Auditado |
-| Tetris | `hardDrop`/`hold`/`rotateCCW` sin tecla (HUB) | Basura inyectada por `holes`/`hazard` | — | Corrección en curso |
+| Tetris | `hardDrop`/`hold`/`rotateCCW` sin tecla (HUB) | Basura inyectada por `holes`/`hazard` | — | ✅ motor corregido (`916aa55`); bindings en curso |
 
 ## 5. Funciones nuevas que debe aportar el motor
 
