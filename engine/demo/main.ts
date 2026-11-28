@@ -7,11 +7,11 @@ import { createInputHost, type InputHost } from '../src/input/host.js';
 import { audioPlugin } from '../src/audio/manager.js';
 import { eventFanoutPlugin } from '../src/render/event-fanout.js';
 import { gameFeelPlugin } from '../src/render/game-feel.js';
-import { progressTrackingPlugin } from '../src/store/progress-tracking.js';
+import { installAchievements } from '../src/index.js';
 import { particlesPlugin, PARTICLES_SERVICE, type ParticleSystem } from '../src/render/particles.js';
 import { createCanvasRenderer, type CanvasRenderer } from '../src/render/canvas2d.js';
 import { captureThumbnail } from '../src/render/thumbnail.js';
-import { findGame, GAMES } from '../src/games/index.js';
+import { findGame, GAMES, viewportFor } from '../src/games/index.js';
 import { createStorage } from '../src/store/storage.js';
 import {
   bindingsFor,
@@ -67,19 +67,15 @@ const presentationPlugins = [
 function pluginsFor(game: GameDefinition<object>) {
   return [
     ...presentationPlugins,
-    progressTrackingPlugin({
-      gameId: game.id,
-      mode: game.meta.modes[0] ?? 'solo',
-    }),
+    installAchievements(game.id, game.meta.modes[0] ?? 'solo'),
   ];
 }
 
 /**
- * Mundo lógico de la vista. Coincide con el lienzo de `captureThumbnail`, así
- * que la partida y las miniaturas comparten el mismo sistema de coordenadas.
- * `createCanvasRenderer` aplica `computeLetterbox` a este mundo.
+ * Cada partida se crea en el mundo lógico que su juego declara
+ * (`viewportFor`, derivado de sus constantes/render) y `createCanvasRenderer`
+ * aplica `computeLetterbox` a ese mundo. No hay lienzo global compartido.
  */
-const WORLD = { width: 1024, height: 700 } as const;
 const THEME_LABELS: Readonly<Record<Theme, string>> = {
   dark: 'Oscuro',
   light: 'Claro',
@@ -195,6 +191,7 @@ function thumbFor(game: GameDefinition<object>): HTMLImageElement | null {
       tick: 12,
       width: 320,
       height: 200,
+      viewport: viewportFor(game.id),
     });
     if (!source.startsWith('data:image/')) throw new Error('Captura vacía');
     image.src = source;
@@ -333,13 +330,17 @@ const loop = createLoop({
   render: () => paint(),
 });
 
-function drawWithoutRender(target: CanvasRenderingContext2D): void {
+function drawWithoutRender(
+  target: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+): void {
   target.fillStyle = '#080a12';
-  target.fillRect(0, 0, WORLD.width, WORLD.height);
+  target.fillRect(0, 0, width, height);
   target.fillStyle = '#9aa3bd';
   target.font = '15px ui-monospace, monospace';
   target.textAlign = 'center';
-  target.fillText('Este juego corre en modo lógica; render en preparación.', WORLD.width / 2, WORLD.height / 2);
+  target.fillText('Este juego corre en modo lógica; render en preparación.', width / 2, height / 2);
   target.textAlign = 'left';
 }
 
@@ -353,7 +354,7 @@ function paint(): void {
 
   renderer.begin();
   if (current?.render) current.render(renderer.ctx, simulation.state, loop.alpha);
-  else drawWithoutRender(renderer.ctx);
+  else drawWithoutRender(renderer.ctx, renderer.worldWidth, renderer.worldHeight);
   if (simulation.services.has(PARTICLES_SERVICE)) {
     simulation.services.get<ParticleSystem>(PARTICLES_SERVICE).draw(renderer.ctx);
   }
@@ -421,12 +422,13 @@ function mount(game: GameDefinition<object>, seed: number): void {
   paused = false;
   queuedActions = [];
 
+  const viewport = viewportFor(game.id);
   renderer = createCanvasRenderer(canvas, {
-    width: WORLD.width,
-    height: WORLD.height,
+    width: viewport.width,
+    height: viewport.height,
     background: '#080a12',
   });
-  canvas.style.aspectRatio = `${WORLD.width} / ${WORLD.height}`;
+  canvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
   canvas.setAttribute('aria-label', `Pantalla de ${game.meta.title}`);
   seedOutput.textContent = String(seed);
   const initialHash = simulation.hash();

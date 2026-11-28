@@ -15,12 +15,14 @@ import {
   filterGames,
   formatPlayers,
   gameCard,
+  GAME_VIEWPORTS,
   gamepadButtonsFor,
   isTheme,
   nextTheme,
   parseRoute,
   routeFor,
   tapActionFor,
+  viewportFor,
   THEME_SCHEMA,
   touchActionsFor,
 } from '../src/ui/hub-model.js';
@@ -84,6 +86,35 @@ describe('hub-model · tarjetas', () => {
   });
 });
 
+describe('hub-model · viewport por juego', () => {
+  it('los 32 juegos tienen un mundo lógico declarado y válido', () => {
+    expect(GAMES).toHaveLength(32);
+    for (const game of GAMES) {
+      const viewport = viewportFor(game.id);
+      expect(viewport, `${game.id} sin viewport`).toBeDefined();
+      expect(Number.isInteger(viewport.width), `${game.id}: width`).toBe(true);
+      expect(Number.isInteger(viewport.height), `${game.id}: height`).toBe(true);
+      expect(viewport.width, `${game.id}: width > 0`).toBeGreaterThan(0);
+      expect(viewport.height, `${game.id}: height > 0`).toBeGreaterThan(0);
+      expect(GAME_VIEWPORTS[game.id]).toEqual(viewport);
+    }
+    expect(Object.keys(GAME_VIEWPORTS)).toHaveLength(32);
+  });
+  it('los juegos no comparten un único mundo 1024×700: hay al menos 3 tamaños', () => {
+    const sizes = new Set(GAMES.map((game) => {
+      const { width, height } = viewportFor(game.id);
+      return `${width}x${height}`;
+    }));
+    expect(sizes.size).toBeGreaterThanOrEqual(3);
+    expect(sizes).toContain('960x600'); // Pong
+    expect(sizes).toContain('480x640'); // Flappy
+    expect(viewportFor('pong')).toEqual({ width: 960, height: 600 });
+    expect(viewportFor('flappy')).toEqual({ width: 480, height: 640 });
+  });
+  it('un id desconocido no obtiene un viewport por defecto', () => {
+    expect(() => viewportFor('no-existe')).toThrow(/desconocido/);
+  });
+});
 describe('hub-model · rutas #game/<id>', () => {
   it('genera y parsea ids con guiones', () => {
     expect(routeFor('space-invaders')).toBe('#game/space-invaders');

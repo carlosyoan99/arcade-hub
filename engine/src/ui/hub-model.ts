@@ -5,6 +5,9 @@ import type { GameDefinition, GameMode } from '../game/contract.js';
 import type { BindingMap } from '../input/bindings.js';
 import type { StorageSchema } from '../store/storage.js';
 
+// La vista y las miniaturas comparten el mundo lógico declarado por cada juego.
+export { GAME_VIEWPORTS, viewportFor, type Viewport } from '../games/index.js';
+
 export interface GameCardModel {
   readonly id: string;
   readonly title: string;

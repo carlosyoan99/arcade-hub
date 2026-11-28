@@ -83,6 +83,35 @@ test('#game/pong muestra canvas, HUD y anuncia el juego activo', async ({ page, 
   expect(consoleErrors).toEqual([]);
 });
 
+test('cada juego usa su mundo declarado: Pong 960×600 y Flappy 480×640', async ({
+  page,
+  consoleErrors,
+}) => {
+  for (const [id, width, height] of [
+    ['pong', 960, 600],
+    ['flappy', 480, 640],
+  ]) {
+    await page.goto(`/#game/${id}`);
+    await expect(page.locator('#stage')).toBeVisible();
+    await expect(page.locator('#screen')).toBeVisible();
+    const metrics = await page.locator('#screen').evaluate((canvas) => {
+      const box = JSON.parse(canvas.dataset.letterbox ?? '{}');
+      return {
+        worldWidth: Number(canvas.dataset.worldWidth),
+        worldHeight: Number(canvas.dataset.worldHeight),
+        aspect: canvas.style.aspectRatio.replace(/\s/g, ''),
+        clientRatio: canvas.clientWidth / canvas.clientHeight,
+        box,
+      };
+    });
+    expect(metrics.worldWidth, `${id}: mundo lógico`).toBe(width);
+    expect(metrics.worldHeight, `${id}: mundo lógico`).toBe(height);
+    expect(metrics.aspect, `${id}: proporción CSS`).toBe(`${width}/${height}`);
+    expect(metrics.clientRatio, `${id}: lienzo sin deformar`).toBeCloseTo(width / height, 2);
+    expect(metrics.box.width / metrics.box.height, `${id}: letterbox`).toBeCloseTo(width / height, 3);
+  }
+  expect(consoleErrors).toEqual([]);
+});
 test('prefers-reduced-motion desactiva animaciones y Tab deja foco visible', async ({
   page,
   consoleErrors,
@@ -141,15 +170,15 @@ for (const viewport of VIEWPORTS) {
     expect(metrics.scrollWidth).toBeLessThanOrEqual(viewport.width + 1);
     expect(metrics.rect.x).toBeGreaterThanOrEqual(-1);
     expect(metrics.rect.width).toBeLessThanOrEqual(viewport.width + 1);
-    expect(metrics.worldWidth).toBe(1024);
-    expect(metrics.worldHeight).toBe(700);
+    expect(metrics.worldWidth).toBe(960); // Pong declara 960×600, no el mundo compartido
+    expect(metrics.worldHeight).toBe(600);
     expect(metrics.box.scale).toBeGreaterThan(0);
     // computeLetterbox conserva la proporción y centra el mundo.
-    expect(metrics.box.width / metrics.box.height).toBeCloseTo(1024 / 700, 3);
+    expect(metrics.box.width / metrics.box.height).toBeCloseTo(960 / 600, 3);
     expect(metrics.box.x).toBeGreaterThanOrEqual(-0.5);
     expect(metrics.box.y).toBeGreaterThanOrEqual(-0.5);
     expect(metrics.box.scale).toBeCloseTo(
-      Math.min(metrics.rect.width / 1024, metrics.rect.height / 700),
+      Math.min(metrics.rect.width / 960, metrics.rect.height / 600),
       2,
     );
 
@@ -174,7 +203,7 @@ test('pantalla completa: botón, tecla F, sin deformar y Esc devuelve el foco', 
     const box = JSON.parse(canvas.dataset.letterbox ?? '{}');
     return { box, view: canvas.dataset.viewport };
   });
-  expect(full.box.width / full.box.height).toBeCloseTo(1024 / 700, 3);
+  expect(full.box.width / full.box.height).toBeCloseTo(960 / 600, 3);
 
   await page.keyboard.press('Escape');
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
