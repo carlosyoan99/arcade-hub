@@ -1,3 +1,9 @@
+import type { EnginePlugin } from './core/plugins.js';
+import type { GameMode } from './game/contract.js';
+import type { Store } from './store/storage.js';
+import { achievementRulesFor } from './game/achievement-rules.js';
+import { progressTrackingPlugin } from './store/progress-tracking.js';
+
 export { createClock, type Clock, type ClockState } from './core/clock.js';
 export { createEvents, type EventBus } from './core/events.js';
 export {
@@ -110,6 +116,10 @@ export { singlePlayerRules, type SinglePlayerRulesState } from './game/rules.js'
 // Progreso persistente (P1): el motor coordina récords y logros, no cada juego.
 export * from './store/progress.js';
 export {
+  ACHIEVEMENT_RULES,
+  achievementRulesFor,
+} from './game/achievement-rules.js';
+export {
   PROGRESS_TRACKING_PLUGIN_ID,
   PROGRESS_TRACKING_SERVICE,
   type AchievementRule,
@@ -125,6 +135,26 @@ export {
   progressTrackingPlugin,
   type ProgressTrackingOptions,
 } from './store/progress-tracking.js';
+
+/**
+ * Plugin de progreso con las reglas declaradas para `gameId`.
+ *
+ * Vive en la raíz pública (no en `game/`) porque el instalador necesita el
+ * plugin concreto de `store/`; la capa `game/` solo declara datos y el grafo de
+ * imports del motor prohíbe que arrastre persistencia.
+ */
+export function installAchievements(
+  gameId: string,
+  mode: GameMode,
+  store?: Store,
+): EnginePlugin {
+  return progressTrackingPlugin({
+    gameId,
+    mode,
+    achievements: achievementRulesFor(gameId),
+    ...(store === undefined ? {} : { store }),
+  });
+}
 
 // Presentación (F1): sistemas reutilizables, nunca dentro de los juegos.
 export * from './render/canvas2d.js';
