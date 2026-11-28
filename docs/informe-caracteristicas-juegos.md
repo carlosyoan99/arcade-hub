@@ -44,7 +44,7 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 | --- | --- | --- | --- | --- |
 | Asteroids | Platillos voladores ausentes (brecha heredada) | — | — | ✅ corregido (`ef9e2a0`) |
 | Bomberman | — | Récords/logros sin wiring; `hazard` sin uso | — | Auditado |
-| Breakout | — | Subir de nivel al vaciar tablero; anti-stuck 5 s | — | Corrección en curso |
+| Breakout | — | Subir de nivel al vaciar tablero; anti-stuck 5 s | — | ✅ corregido (`916aa55`) |
 | Burger Time | — | `progress` por hamburguesa satura la curva | — | ✅ corregido (`bde70e8`) |
 | Cell Swarm | `eject`/`boost` sin entrada (HUB) | Puntero ignorado; `gained` no se reinicia; récords | — | ✅ corregido (`2a4e303`, `bde70e8`); récords pendientes |
 | Centipede | Ninguno | — | — | Auditado |
@@ -55,7 +55,7 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 | Donkey Kong | — | Ambigüedad ↑/salto (separar `jump`) | — | ✅ corregido (`bde70e8`) |
 | Double Dragon | `punch`/`kick`/`combo` sin entrada (HUB) | Armas/pickups ya presentes | — | Corrección en curso |
 | Flappy Bird | Sin P0 reportado | — | — | Piloto (auditoría ligera) |
-| Frogger | — | Bonus aleatorio perdido; `hazard` sin uso | — | Corrección en curso |
+| Frogger | — | Bonus aleatorio perdido; `hazard` sin uso | — | ✅ corregido (`bde70e8`) |
 | Galaga | Formación no oscila; no toca el borde | — | — | ✅ corregido (`ef9e2a0`) |
 | Gradius | `activatePower()` regala SPD/+100 sin cápsula | — | — | ✅ corregido (`ef9e2a0`) |
 | Joust | — | Sin wrapping horizontal; spawn gradual | Justas entre enemigos | ✅ motor corregido (`916aa55`) |
@@ -67,10 +67,10 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 | Paperboy | — | Carriles ←→ vs ↑↓ (ya corregido); obstáculos no reciclados | Tasa de suscripción | **Corregido en motor** |
 | Pole Position | `turbo` inalcanzable (HUB) | 2 vueltas (ya corregido a 3); colores/proyección | 75 s de clasificación (adaptación) | **Corregido en motor**; bindings en curso |
 | Pong | Sin P0 reportado | — | — | Auditado |
-| Puyo Puyo | `hardDrop` inalcanzable (HUB) | Match por componente vs línea recta; sin P2 humano | Flash 0,35 s | Corrección en curso |
-| Q*bert | Diagonales Q/E/A/D y táctil inalcanzables (HUB) | `hazard` sin uso | — | Corrección en curso |
+| Puyo Puyo | `hardDrop` inalcanzable (HUB) | Match por línea recta ya corregido; **P2 humano abierto** | Flash 0,35 s | ✅ motor/HUB corregidos; P2 humano pendiente (decisión documentada) |
+| Q*bert | Diagonales Q/E/A/D y táctil inalcanzables (HUB) | `hazard` sin uso | — | ✅ corregido (`2a4e303`, `bde70e8`) |
 | Raiden | Ninguno | — | — | Auditado |
-| Snake | — | `tapAction='primary'` no registrado; Espacio ya no pausa | Comida sesgada por patrones | Corrección en curso |
+| Snake | — | `tapAction='primary'` no registrado; Espacio ya no pausa | Comida sesgada por patrones | ✅ corregido (`916aa55`, `2a4e303`) |
 | Space Invaders | Ninguno (B1 resuelto) | — | — | Auditado |
 | Tempest | Ninguno (B1/B6/B7 resueltos) | — | — | Auditado |
 | Tetris | `hardDrop`/`hold`/`rotateCCW` sin tecla (HUB) | Basura inyectada por `holes`/`hazard` | — | ✅ motor corregido (`916aa55`); bindings en curso |
@@ -98,3 +98,28 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 5. **Fase E — cierre**: documentación, revisión de capturas y entonces sí valorar `rc`.
 
 **No se empieza hasta que este plan esté aprobado.**
+
+## 7. Valoración final (28-nov-2026)
+
+**Evidencia de cierre de las correcciones ejecutadas:**
+
+| Comando | Resultado |
+| --- | --- |
+| `npm test` (Vitest) | **40 archivos / 444 tests** en verde |
+| `npm test -w @arcade/server` | **11/11** |
+| `npm test -w @arcade/protocol` | **2/2** |
+| `npm run typecheck` | limpio |
+| `npm run build` / `npm run build:hub` | OK |
+| `npm run test:e2e` (Firefox) | **18/18**, incluye 32 capturas, 3 temas, fullscreen, letterbox, semilla y relay 600 ticks |
+| Golden hash | `600:3336926330:e22d095e-20` intacto |
+
+**Regresiones del usuario cerradas:** ajuste a pantalla y pantalla completa (`2a4e303`), capturas de los 32 juegos (`4b91c49`, `2a4e303`), temas claro/oscuro/retro (`2a4e303`), bindings que hacían inalcanzables acciones básicas — hard drop, hold, turbo, armas, diagonales, cartas — (`2a4e303`), y pérdidas de mecánicas por juego (`916aa55`, `ef9e2a0`, `bde70e8`, `74b1da8`, `4b15b79`).
+
+**Valoración:** no se promociona a `rc`. La versión permanece en **`0.2.0-beta.0`**. Quedan abiertos, documentados y sin resolver a la espera de tu decisión:
+1. P2 humano de Puyo Puyo: requiere enrutado de entrada por slot en el host, fuera del contrato actual del juego; se dejó `players:[1]` de forma explícita.
+2. Letterbox estricto por juego: la vista usa un mundo lógico compartido 1024×700 (cubierto por E2E), no el `width/height` declarado de cada juego.
+3. Reglas de logros por juego: el servicio `progressTrackingPlugin` ya existe, pero aún no hay declaraciones de logros por título (solo el motor y el store).
+4. Efectos `engineSound` emitidos por los juegos de conducción aún no tienen preset dedicado en el mapa de audio.
+5. Prueba manual de 10 minutos online (la E2E cubre 600 ticks automatizados).
+
+Estos puntos son de alcance/pulido, no bloquean la funcionalidad ya verificada, pero justifican mantener el estado beta y no dar nada por terminado hasta que los valoremos.
