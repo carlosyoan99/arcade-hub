@@ -7,9 +7,19 @@ import { defenderGame } from '../src/games/defender/game.js';
 import { doubleDragonGame } from '../src/games/double-dragon/game.js';
 import { moonPatrolGame } from '../src/games/moon-patrol/game.js';
 import { neonNexusGame, NEXUS_CARDS, NEXUS_SHOP } from '../src/games/neon-nexus/game.js';
-import { outRunGame } from '../src/games/out-run/game.js';
+import {
+  OUT_RUN,
+  curveAt as outRunCurveAt,
+  outRunGame,
+  roadCenterOffset as outRunBend,
+} from '../src/games/out-run/game.js';
 import { PAPERBOY, paperboyGame } from '../src/games/paperboy/game.js';
-import { POLE_POSITION, polePositionGame } from '../src/games/pole-position/game.js';
+import {
+  POLE_POSITION,
+  polePositionGame,
+  roadCurveAtDistance,
+  roadCenterOffset as poleBend,
+} from '../src/games/pole-position/game.js';
 import type { Simulation } from '../src/core/simulation.js';
 
 type InputsAt = (tick: number) => InputFrame;
@@ -378,7 +388,7 @@ describe('Correcciones P0/P1 del batch conducción (efecto real en el motor)', (
 
     const crashSim = createGameSimulation(outRunGame, { seed: 842 });
     crashSim.state.player.speed = 100;
-    crashSim.state.rivals = [{ z: crashSim.state.camZ, x: crashSim.state.player.x, speed: 0 }];
+    crashSim.state.rivals = [{ z: crashSim.state.camZ, x: crashSim.state.player.x, speed: 0, color: 0 }];
     const events = tickEvents(crashSim, []);
     expect(events).toContain('crash');
     expect(events).toContain('hit');
@@ -419,7 +429,9 @@ describe('Correcciones P0/P1 del batch conducción (efecto real en el motor)', (
     const crashSim = createGameSimulation(polePositionGame, { seed: 862 });
     crashSim.state.phase = 'race';
     crashSim.state.player.speed = 100;
-    crashSim.state.rivals = [{ x: crashSim.state.player.x, y: crashSim.state.player.y, speed: 0, phase: 0 }];
+    crashSim.state.rivals = [
+      { x: crashSim.state.player.x, y: crashSim.state.player.y, speed: 0, phase: 0, color: 0 },
+    ];
     const crashEvents = tickEvents(crashSim, []);
     expect(crashEvents).toEqual(expect.arrayContaining(['crash', 'hit', 'explode']));
 
@@ -447,5 +459,87 @@ describe('Correcciones P0/P1 del batch conducción (efecto real en el motor)', (
     const pole = createGameSimulation(polePositionGame, { seed: 872 });
     pole.state.time = 0.01;
     expect(tickEvents(pole, [])).toContain('gameOver');
+  });
+
+  it('Out Run: 8 rivales rotan 5 colores, la curva del dibujo sale de curveAt() y suena el motor', () => {
+    const sim = createGameSimulation(outRunGame, { seed: 873 });
+    expect(sim.state.rivals.map((rival) => rival.color)).toEqual([0, 1, 2, 3, 4, 0, 1, 2]);
+    expect(new Set(sim.state.rivals.map((rival) => rival.color)).size).toBe(5);
+    expect(OUT_RUN.rivalColors).toHaveLength(5);
+
+    sim.state.camZ = 20 * OUT_RUN.segmentLength;
+    const z = sim.state.camZ + 6 * OUT_RUN.segmentLength;
+    let bend = 0;
+    const first = Math.floor(sim.state.camZ / OUT_RUN.segmentLength);
+    const last = Math.floor(z / OUT_RUN.segmentLength);
+    for (let index = first; index <= last; index++) {
+      bend += outRunCurveAt(sim.state, index * OUT_RUN.segmentLength);
+    }
+    const expected = Math.max(
+      -OUT_RUN.width * 0.4,
+      Math.min(
+        OUT_RUN.width * 0.4,
+        bend * OUT_RUN.segmentLength * OUT_RUN.curveDrift * OUT_RUN.playerPxPerUnit,
+      ),
+    );
+    expect(outRunBend(sim.state, z)).toBeCloseTo(expected, 6);
+
+    const events: string[] = [];
+    for (let i = 0; i < 4; i++) events.push(...tickEvents(sim, ['accel']));
+    expect(events).toContain('engineSound');
+  });
+
+  it('Paperboy: tasa de suscripción 0,6 y ventana de entrega del original', () => {
+    const sim = createGameSimulation(paperboyGame, { seed: 881 });
+    expect(PAPERBOY.subscriptionRate).toBe(0.6);
+    sim.ctx.rng.next = () => 0.59;
+    sim.tick(['restart']);
+    expect(sim.state.houses.every((house) => house.subscribed)).toBe(true);
+    sim.tick([]); // suelta restart para que el segundo reinicio se registre
+    sim.ctx.rng.next = () => 0.61;
+    sim.tick(['restart']);
+    expect(sim.state.houses.every((house) => !house.subscribed)).toBe(true);
+
+    const deliverAt = (offset: number) => {
+      const s = createGameSimulation(paperboyGame, { seed: 882 });
+      s.state.obstacles = [];
+      const lane = s.state.playerLane;
+      s.state.houses = [{ x: PAPERBOY.width - offset, lane, subscribed: true, delivered: false }];
+      s.state.scrollX = 1000; // la ventana se calcula sobre la coordenada de mundo
+      s.state.papers = [{ x: PAPERBOY.width - offset, y: s.state.playerY, lane }];
+      s.events.drain();
+      s.tick([]);
+      return { events: s.events.drain().map((event) => event.type), house: s.state.houses[0]! };
+    };
+    expect(deliverAt(10).events).toContain('deliver');
+    const outside = deliverAt(40);
+    expect(outside.events).not.toContain('deliver');
+    expect(outside.house.delivered).toBe(false);
+  });
+
+  it('Pole Position: 8 rivales con 8 colores, curva dibujada = roadCurve() y evento de motor', () => {
+    const sim = createGameSimulation(polePositionGame, { seed: 874 });
+    expect(sim.state.rivals.map((rival) => rival.color)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(POLE_POSITION.rivalColors).toHaveLength(8);
+
+    const segmentH = POLE_POSITION.height / 6;
+    const from = sim.state.roadOffset + sim.state.player.y;
+    const y = 100;
+    const to = sim.state.roadOffset + y;
+    const steps = Math.max(1, Math.ceil(Math.abs(to - from) / segmentH));
+    let bend = 0;
+    for (let i = 1; i <= steps; i++) bend += roadCurveAtDistance(sim.state, from + ((to - from) * i) / steps);
+    const expected = Math.max(
+      -POLE_POSITION.maxBendPx,
+      Math.min(
+        POLE_POSITION.maxBendPx,
+        bend * POLE_POSITION.curveDrift * POLE_POSITION.curveRenderScale,
+      ),
+    );
+    expect(poleBend(sim.state, y)).toBeCloseTo(expected, 6);
+
+    const events: string[] = [];
+    for (let i = 0; i < 4; i++) events.push(...tickEvents(sim, ['accel']));
+    expect(events).toContain('engineSound');
   });
 });

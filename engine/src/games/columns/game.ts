@@ -43,17 +43,14 @@ function emptyBoard(): number[][] {
   return Array.from({ length: COLUMNS.rows }, () => Array<number>(COLUMNS.cols).fill(-1));
 }
 
+/** El original solo generaba gemas especiales en el tablero tras una cascada. */
 function rollGem(state: ColumnsState, ctx: StepContext): number {
-  if (state.nextGem >= 0) {
+  if (state.nextGem >= 0 && state.nextGem < COLUMNS.colors) {
     const gem = state.nextGem;
     state.nextGem = -1;
     return gem;
   }
-  const chance = Math.min(0.35, 0.12 + Math.max(0, state.chains - 1) * 0.1);
-  if (ctx.rng.next() < chance) {
-    const specials = Object.values(COLUMNS.special);
-    return specials[ctx.rng.int(specials.length)]!;
-  }
+  state.nextGem = -1;
   return ctx.rng.int(COLUMNS.colors);
 }
 
@@ -316,11 +313,12 @@ export const columnsGame = defineGame<ColumnsState>({
     if (progress.level + 1 > state.level) {
       state.level = progress.level + 1;
       state.pattern = ctx.progression.nextPattern() ?? state.pattern;
+      // Los patrones fuerzan un color normal: las gemas especiales nacen solo en el tablero.
       state.nextGem =
         state.pattern === 'power'
-          ? COLUMNS.special.lightning
+          ? ctx.rng.int(COLUMNS.colors)
           : state.pattern === 'chain'
-            ? COLUMNS.special.flash
+            ? ctx.rng.int(COLUMNS.colors)
             : -1;
       ctx.emit('levelUp', { level: state.level, pattern: state.pattern });
     }

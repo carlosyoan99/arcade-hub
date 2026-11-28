@@ -23,6 +23,12 @@ export const DINO = {
   milestone: 100,
   /** Tolerancia original: 6 px recortados a cada hitbox antes de colisionar. */
   collisionMargin: 6,
+  /** Ritmo de spawn del original (script.js:56-57,953-959). */
+  spawnMinSeconds: 0.9,
+  spawnMaxSeconds: 1.9,
+  spawnRampSeconds: 90,
+  birdDistance: 50,
+  birdChance: 0.35,
   pterodactylHeights: [270, 230, 190] as const,
 } as const;
 
@@ -43,6 +49,8 @@ export interface DinoState {
   ducking: boolean;
   obstacles: DinoObstacle[];
   distance: number;
+  /** Segundos transcurridos: el original acorta el spawn hasta la mitad en 90 s. */
+  elapsed: number;
   score: number;
   speed: number;
   ticks: number;
@@ -64,6 +72,7 @@ function initialState(ctx: StepContext): DinoState {
     ducking: false,
     obstacles: [],
     distance: 0,
+    elapsed: 0,
     score: 0,
     speed: DINO.baseSpeed,
     ticks: 0,
@@ -78,10 +87,11 @@ function initialState(ctx: StepContext): DinoState {
   };
 }
 
-function spawn(state: DinoState, ctx: StepContext, hazard: number): void {
+/** Pájaro solo a partir de 50 m y con probabilidad fija del 35 % (el original). */
+function spawn(state: DinoState, ctx: StepContext): void {
   const pattern = ctx.progression.nextPattern();
-  const birdChance = 0.1 + hazard * 0.5;
-  const isBird = pattern === 'bird' || (pattern !== 'cactus' && ctx.rng.next() < birdChance);
+  const birdRoll = state.distance > DINO.birdDistance ? ctx.rng.next() : 1;
+  const isBird = birdRoll < DINO.birdChance || (pattern === 'bird' && birdRoll < 1);
   const x = DINO.width + 40;
   if (isBird) {
     const tier = ctx.rng.int(DINO.pterodactylHeights.length);
@@ -90,7 +100,7 @@ function spawn(state: DinoState, ctx: StepContext, hazard: number): void {
     ctx.emit('spawn', { type: 'bird', y: centerY });
     return;
   }
-  const clusters = 1 + ctx.rng.int(1 + Math.floor(hazard * 3));
+  const clusters = 1 + ctx.rng.int(3);
   const h = 30 + ctx.rng.int(21);
   // B8: el cactus se asienta SOBRE el suelo (parte inferior = groundY), no centrado en él.
   state.obstacles.push({ type: 'cactus', x, y: DINO.groundY - h, w: clusters * 36, h, phase: 0 });
@@ -173,6 +183,7 @@ export const dinoGame = defineGame<DinoState>({
       DINO.baseSpeed,
       DINO.maxSpeed,
     );
+    state.elapsed += dt;
     state.distance += (state.speed * dt) / 25;
     state.score = Math.floor(state.distance);
 
@@ -207,9 +218,10 @@ export const dinoGame = defineGame<DinoState>({
 
     state.nextSpawnIn -= dt;
     if (state.nextSpawnIn <= 0) {
-      spawn(state, ctx, progress.hazard);
-      const base = progress.spawnInterval ?? 100;
-      state.nextSpawnIn = lerp(base * 0.8, base * 1.25, ctx.rng.next()) / 60;
+      spawn(state, ctx);
+      // 0,9–1,9 s × max(0.5, 1 - elapsed/90): el ritmo original, sin tablas de ticks.
+      const difficulty = Math.max(0.5, 1 - state.elapsed / DINO.spawnRampSeconds);
+      state.nextSpawnIn = lerp(DINO.spawnMinSeconds, DINO.spawnMaxSeconds, ctx.rng.next()) * difficulty;
     }
 
     const player = dinoRect(state);

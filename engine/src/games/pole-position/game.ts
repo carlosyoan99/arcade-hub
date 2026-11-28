@@ -33,6 +33,13 @@ export const POLE_POSITION = {
   segments: 120,
   pickupCount: 8,
   circuits: 3,
+  /** Rivales del original: 8 colores rotados sobre 8 coches. */
+  rivalColors: ['#00f0ff', '#ffb800', '#39ff14', '#c084fc', '#ff5e7a', '#ff8a65', '#6ec6ff', '#ffe066'] as const,
+  /** Deriva lateral de la curva: la física y el dibujo comparten este valor. */
+  curveDrift: 0.8,
+  /** Compresión perspectiva del dibujo cenital (la forma sigue siendo `roadCurve()`). */
+  curveRenderScale: 0.25,
+  maxBendPx: 90,
 } as const;
 
 const SEGMENT_H = POLE_POSITION.height / 6;
@@ -43,6 +50,8 @@ export interface PoleRival {
   y: number;
   speed: number;
   phase: number;
+  /** Índice en `POLE_POSITION.rivalColors`. */
+  color: number;
 }
 
 export interface PolePickup {
@@ -113,11 +122,35 @@ function resetPole(state: PolePositionState, ctx: StepContext): void {
   ctx.emit('restart', { generation: state.generation });
 }
 
-function roadCurve(state: PolePositionState): number {
-  const index = Math.floor((state.roadOffset + state.player.y) / SEGMENT_H) % POLE_POSITION.segments;
+/** Misma curva para la física y para el dibujo; solo cambia la distancia consultada. */
+export function roadCurveAtDistance(state: PolePositionState, distance: number): number {
+  const index = Math.floor(distance / SEGMENT_H) % POLE_POSITION.segments;
   const base = Math.sin(index * 0.08) * 0.6 + Math.sin(index * 0.03) * 0.4;
   const boost = state.circuitPattern === 'curve' ? 1.5 : 1;
   return clamp(base * (1 + state.circuit * 0.18) * boost, -1, 1);
+}
+
+function roadCurve(state: PolePositionState): number {
+  return roadCurveAtDistance(state, state.roadOffset + state.player.y);
+}
+
+/**
+ * Desplazamiento del centro dibujado: integra `roadCurveAtDistance()` desde la
+ * fila del coche hasta cada banda, con la misma deriva que empuja al coche.
+ */
+export function roadCenterOffset(state: PolePositionState, y: number): number {
+  const from = state.roadOffset + state.player.y;
+  const to = state.roadOffset + y;
+  const steps = Math.max(1, Math.ceil(Math.abs(to - from) / SEGMENT_H));
+  let bend = 0;
+  for (let i = 1; i <= steps; i++) {
+    bend += roadCurveAtDistance(state, from + ((to - from) * i) / steps);
+  }
+  return clamp(
+    bend * POLE_POSITION.curveDrift * POLE_POSITION.curveRenderScale,
+    -POLE_POSITION.maxBendPx,
+    POLE_POSITION.maxBendPx,
+  );
 }
 
 function setupCircuit(state: PolePositionState, ctx: StepContext): void {
@@ -147,6 +180,7 @@ function setupCircuit(state: PolePositionState, ctx: StepContext): void {
       y: 100 + i * 60,
       speed: (80 + ctx.rng.range(0, 80)) * k * traffic * progress.speed,
       phase: ctx.rng.range(0, Math.PI * 2),
+      color: i % POLE_POSITION.rivalColors.length,
     });
   }
   state.pickups = [];
@@ -241,12 +275,22 @@ export const polePositionGame = defineGame<PolePositionState>({
     } else {
       state.player.speed = Math.max(0, state.player.speed - POLE_POSITION.friction * dt);
     }
+    // Juice: sonido de motor como evento; el synth se alimenta fuera del step.
+    if (state.ticks % 4 === 0) {
+      ctx.emit('engineSound', {
+        speed: state.player.speed / POLE_POSITION.maxSpeed,
+        turbo: state.turbo > 0,
+        circuit: state.circuit + 1,
+      });
+    }
+
     if (ctx.actions.isDown('left')) state.player.angle -= POLE_POSITION.turnSpeed * dt;
     if (ctx.actions.isDown('right')) state.player.angle += POLE_POSITION.turnSpeed * dt;
     state.player.angle = clamp(state.player.angle, -1.2, 1.2);
 
     const previousX = state.player.x;
-    state.player.x += (roadCurve(state) * state.player.speed * 0.8 + state.player.angle * 20) * dt;
+    state.player.x +=
+      (roadCurve(state) * state.player.speed * POLE_POSITION.curveDrift + state.player.angle * 20) * dt;
     state.roadOffset += state.player.speed * dt;
 
     const minX = POLE_POSITION.width / 2 - POLE_POSITION.roadWidth / 2 + POLE_POSITION.carW;
@@ -350,8 +394,8 @@ export const polePositionGame = defineGame<PolePositionState>({
     const W = POLE_POSITION.width;
     const H = POLE_POSITION.height;
     const roadW = POLE_POSITION.roadWidth;
-    const bend = (y: number): number =>
-      Math.sin((state.roadOffset + y) * 0.008) * 36 + Math.sin((state.roadOffset + y) * 0.0025) * 22;
+    // La curva dibujada es la integral de `roadCurveAtDistance()`, la misma que empuja al coche.
+    const bend = (y: number): number => roadCenterOffset(state, y);
 
     ctx.save();
     ctx.clearRect(0, 0, W, H);
@@ -423,7 +467,7 @@ export const polePositionGame = defineGame<PolePositionState>({
 
     for (const rival of state.rivals) {
       if (rival.y < -30 || rival.y > H + 30) continue;
-      ctx.fillStyle = '#ff3f6e';
+      ctx.fillStyle = POLE_POSITION.rivalColors[rival.color % POLE_POSITION.rivalColors.length] ?? '#ff3f6e';
       ctx.fillRect(rival.x - POLE_POSITION.carW / 2, rival.y - POLE_POSITION.carH / 2, POLE_POSITION.carW, POLE_POSITION.carH);
       ctx.strokeStyle = '#ffd0dc';
       ctx.lineWidth = 1;

@@ -381,12 +381,28 @@ describe('Columns: gemas, power-ups y timers de estado (B3/B6)', () => {
     expect(sim.events.drain().some((event) => event.type === 'clear')).toBe(true);
   });
 
-  it('las gemas especiales se generan y se consumen desde la cola', () => {
+  it('las gemas especiales nacen en el tablero tras una cascada, nunca en la pieza', () => {
     const sim = createGameSimulation(columnsGame, { seed: 23 });
+    // Ni la cola de patrones ni el azar de la pieza pueden inyectar un power-up.
     sim.state.nextGem = COLUMNS.special.lightning;
     sim.tick([]);
-    expect(sim.state.board).toHaveLength(COLUMNS.rows);
-    expect(Object.values(COLUMNS.special)).toContain(COLUMNS.special.poison);
+    expect(sim.state.piece.gems.every((gem) => gem < COLUMNS.special.flash)).toBe(true);
+    for (let i = 0; i < 80; i++) {
+      sim.tick(i % 4 === 0 ? ['hardDrop'] : []);
+      expect(sim.state.piece.gems.every((gem) => gem < COLUMNS.special.flash)).toBe(true);
+    }
+
+    const cascade = createGameSimulation(columnsGame, { seed: 24 });
+    cascade.state.chains = 2;
+    cascade.ctx.rng.next = () => 0;
+    cascade.ctx.rng.int = (maxExclusive: number) => Math.min(0, maxExclusive - 1);
+    cascade.state.board[COLUMNS.rows - 1]![0] = 0;
+    cascade.state.flashCells = [`${COLUMNS.rows - 1},0`];
+    cascade.state.pendingClear = true;
+    cascade.state.flashTimer = 1;
+    cascade.tick([]);
+    expect(cascade.state.board[COLUMNS.rows - 1]![0]).toBe(COLUMNS.special.flash);
+    expect(cascade.state.piece.gems.every((gem) => gem < COLUMNS.special.flash)).toBe(true);
   });
 
   it('sube de nivel cada 25 gemas, no cada 20', () => {
@@ -495,6 +511,24 @@ describe('Puyo Puyo: cadenas, basura, CPU y timers (B4/B6)', () => {
     expect(sim.state.cpuPiece).not.toBeNull();
   });
 
+  it('declara 1 jugador de forma honesta: la oposición es la CPU, sin acciones p2* ficticias', () => {
+    expect(puyoGame.meta.players).toEqual([1]);
+    expect(puyoGame.actions.some((action) => action.startsWith('p2'))).toBe(false);
+    expect(puyoGame.actions).toContain('hardDrop');
+  });
+
+  it('sube de nivel por cadenas (3), no por puntos', () => {
+    const byPoints = createGameSimulation(puyoGame, { seed: 36 });
+    byPoints.state.score = 2000;
+    byPoints.tick([]);
+    expect(byPoints.state.level).toBe(1);
+
+    const byChains = createGameSimulation(puyoGame, { seed: 36 });
+    byChains.state.totalChains = 3;
+    byChains.tick([]);
+    expect(byChains.state.level).toBe(2);
+  });
+
   it('registra hardDrop/pause/rotateCCW y rotateCCW rota el par', () => {
     const sim = createGameSimulation(puyoGame, { seed: 35 });
     for (const action of ['hardDrop', 'pause', 'rotateCCW']) {
@@ -540,6 +574,35 @@ describe('Dino Runner: cactus, pterodáctilos y ciclo día/noche (B8)', () => {
     expect(sim.events.drain().some((event) => event.type === 'jump')).toBe(true);
     for (let i = 0; i < 400 && !sim.state.over; i++) sim.tick([]);
     expect(sim.state.over).toBe(true);
+  });
+
+  it('respeta el ritmo original: 0,9–1,9 s con rampa de 90 s', () => {
+    const sim = createGameSimulation(dinoGame, { seed: 45 });
+    sim.state.nextSpawnIn = 0.01;
+    sim.ctx.rng.next = () => 0.5;
+    sim.tick([]);
+    expect(sim.state.obstacles).toHaveLength(1);
+    const expected = 1.4 * Math.max(0.5, 1 - sim.state.elapsed / DINO.spawnRampSeconds);
+    expect(sim.state.nextSpawnIn).toBeCloseTo(expected, 6);
+    expect(DINO.spawnMinSeconds).toBe(0.9);
+    expect(DINO.spawnMaxSeconds).toBe(1.9);
+    expect(DINO.spawnRampSeconds).toBe(90);
+  });
+
+  it('los pájaros solo aparecen tras 50 m con probabilidad 0,35', () => {
+    const sim = createGameSimulation(dinoGame, { seed: 46 });
+    sim.ctx.rng.next = () => 0; // por debajo del 0,35: siempre pagaría pájaro si pudiera
+    sim.state.nextSpawnIn = 0.01;
+    sim.tick([]);
+    expect(sim.state.obstacles[0]?.type).toBe('cactus');
+
+    sim.state.obstacles = [];
+    sim.state.distance = DINO.birdDistance + 1;
+    sim.state.nextSpawnIn = 0.01;
+    sim.tick([]);
+    expect(sim.state.obstacles[0]?.type).toBe('bird');
+    expect(DINO.birdDistance).toBe(50);
+    expect(DINO.birdChance).toBe(0.35);
   });
 
   it('aplica el margen de tolerancia de 6 px en ambos hitboxes', () => {
@@ -613,6 +676,46 @@ describe('Joust: altitud, huevos y oleadas sin reloj real (B7)', () => {
     const sim = createGameSimulation(joustGame, { seed: 54 });
     expect(sim.state.enemies).toHaveLength(Math.min(3 + sim.state.wave, JOUST.maxEnemies));
     expect(sim.state.spawned).toBe(sim.state.remaining);
+  });
+
+  it('los jinetes enemigos también libran justas entre sí', () => {
+    const sim = createGameSimulation(joustGame, { seed: 56 });
+    const rider = (y: number) => ({
+      x: 200,
+      y,
+      vx: 0,
+      vy: 0,
+      type: 'bounder' as const,
+      flapTimer: 100,
+      flapInterval: 1,
+      divePhase: null,
+      diveTimer: 0,
+      diveTarget: null,
+    });
+    sim.state.enemies = [rider(200), rider(220)];
+    sim.events.drain();
+    sim.tick([]);
+    expect(sim.events.drain().some((event) => event.type === 'enemyJoust')).toBe(true);
+    expect(sim.state.enemies[0]!.vy).toBeLessThan(0);
+    expect(sim.state.enemies[1]!.vy).toBeGreaterThan(0);
+  });
+
+  it('los huevos eclosionan a los 5 s y emiten hatch, no antes', () => {
+    const sim = createGameSimulation(joustGame, { seed: 57 });
+    expect(JOUST.eggHatchSeconds).toBe(5);
+    sim.state.enemies = [];
+    sim.state.eggs = [{ x: 240, y: 100, vx: 0, vy: 0, timer: JOUST.eggHatchSeconds }];
+    sim.events.drain();
+    for (let i = 0; i < 280; i++) sim.tick([]);
+    expect(sim.state.eggs).toHaveLength(1);
+    expect(sim.events.drain().some((event) => event.type === 'hatch')).toBe(false);
+    let hatched = false;
+    for (let i = 0; i < 30 && !hatched; i++) {
+      sim.tick([]);
+      hatched = sim.events.drain().some((event) => event.type === 'hatch');
+    }
+    expect(hatched).toBe(true);
+    expect(sim.state.eggs).toHaveLength(0);
   });
 
   it('jugador, enemigos y huevos envuelven horizontalmente', () => {

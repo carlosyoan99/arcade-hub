@@ -284,7 +284,10 @@ function hardDropPiece(state: PuyoState, ctx: StepContext): void {
 
 export const puyoGame = defineGame<PuyoState>({
   id: 'puyo-puyo',
-  meta: { title: 'Puyo Puyo', players: [1, 2], modes: ['solo', 'vsAI', 'demo'] },
+  // `players:[1]` es honesto: el rival es la CPU y no hay enrutado de entrada por slot
+  // (p2Left/... exigiría bindings de teclado/mando y `rules.winner` de 2 jugadores en el
+  // host, fuera del contrato de un juego). Anunciar [1,2] sin P2 humano era una mentira.
+  meta: { title: 'Puyo Puyo', players: [1], modes: ['solo', 'vsAI', 'demo'] },
   actions: ['left', 'right', 'rotate', 'rotateCCW', 'softDrop', 'hardDrop', 'restart', 'pause'],
   progression: {
     id: 'puyo-puyo',
@@ -293,6 +296,7 @@ export const puyoGame = defineGame<PuyoState>({
       { speed: 1.1, spawnInterval: 38, hazard: 0.2, label: 'Nivel 2' },
       { speed: 1.25, spawnInterval: 32, hazard: 0.4, label: 'Nivel 3' },
     ],
+    // La curva se alimenta con `totalChains`: nivel cada 3 cadenas, no cada 200 puntos.
     pointsPerLevel: 3,
     dda: { enabled: true, window: 400, maxAdjust: 0.08 },
     patterns: ['chain', 'garbage', 'color'],

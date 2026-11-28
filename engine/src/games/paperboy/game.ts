@@ -27,6 +27,9 @@ export const PAPERBOY = {
   columnWidth: 60,
   rewardDelivered: 30,
   penaltyMissed: 20,
+  /** Suscripción fija del original (60 %) y ventana de entrega en el borde derecho. */
+  subscriptionRate: 0.6,
+  deliveryWindow: 30,
 } as const;
 
 export interface PaperboyHouse {
@@ -86,7 +89,7 @@ function resetPaperboy(state: PaperboyState, ctx: StepContext): void {
   state.playerY = laneY(1);
   state.safeLane = 1;
   state.papers = [];
-  state.houses = generateHouses(ctx, 'mailbox', 0);
+  state.houses = generateHouses(ctx);
   state.obstacles = generateObstacles(ctx, 'mailbox', 0);
   state.scrollX = 0;
   state.throwTimer = 0;
@@ -101,14 +104,13 @@ function resetPaperboy(state: PaperboyState, ctx: StepContext): void {
   ctx.emit('restart', { generation: state.generation });
 }
 
-function generateHouses(ctx: StepContext, pattern: string, hazard: number): PaperboyHouse[] {
+function generateHouses(ctx: StepContext): PaperboyHouse[] {
   const houses: PaperboyHouse[] = [];
-  const subscription = pattern === 'lawn' ? 0.35 - hazard * 0.1 : pattern === 'mailbox' ? 0.8 : 0.6;
   for (let i = 0; i < 30; i++) {
     houses.push({
       x: PAPERBOY.width + i * PAPERBOY.houseSpacing + ctx.rng.range(0, 30),
       lane: ctx.rng.int(3),
-      subscribed: ctx.rng.next() < subscription,
+      subscribed: ctx.rng.next() < PAPERBOY.subscriptionRate,
       delivered: false,
     });
   }
@@ -141,6 +143,16 @@ function recycleObstacle(ctx: StepContext, obstacle: PaperboyObstacle): void {
   obstacle.w = type === 'truck' ? 50 : type === 'car' ? 35 : type === 'fence' ? 20 : 16;
   obstacle.speed = type === 'dog' ? 40 : 0;
   obstacle.x = PAPERBOY.width + 100 + ctx.rng.range(0, PAPERBOY.houseSpacing);
+}
+
+/**
+ * Ventana del original: `|scrollX - (h.x - GW)| < 30`. Aquí `house.x` ya es
+ * coordenada de pantalla, así que se reconstruye su coordenada de mundo antes
+ * de aplicar la fórmula (equivalente a `|GW - house.x| < 30`).
+ */
+function deliveryWindowOpen(state: PaperboyState, house: PaperboyHouse): boolean {
+  const worldX = house.x + state.scrollX;
+  return Math.abs(state.scrollX - (worldX - PAPERBOY.width)) < PAPERBOY.deliveryWindow;
 }
 
 /** Rejilla de 3 carriles × 8 columnas: 1 = obstáculo, 0 = libre. */
@@ -233,7 +245,7 @@ export const paperboyGame = defineGame<PaperboyState>({
       state.day += 1;
       state.time = PAPERBOY.daySeconds;
       state.dayPattern = ctx.progression.nextPattern() ?? 'mailbox';
-      state.houses = generateHouses(ctx, state.dayPattern, progress.hazard);
+      state.houses = generateHouses(ctx);
       state.obstacles = generateObstacles(ctx, state.dayPattern, progress.hazard);
       state.score += 200;
       ctx.emit('levelUp', { day: state.day + 1, pattern: state.dayPattern });
@@ -277,7 +289,7 @@ export const paperboyGame = defineGame<PaperboyState>({
       }
       let consumed = false;
       for (const house of state.houses) {
-        if (house.delivered || house.lane !== paper.lane) continue;
+        if (house.delivered || house.lane !== paper.lane || !deliveryWindowOpen(state, house)) continue;
         if (
           !collision.aabbOverlap(
             { x: paper.x - 4, y: paper.y - 4, w: 8, h: 8 },
@@ -339,7 +351,7 @@ export const paperboyGame = defineGame<PaperboyState>({
 
     if (state.houses.length < 6) {
       const refill = Math.max(4, Math.round((progress.spawnInterval ?? 120) / 15));
-      state.houses.push(...generateHouses(ctx, state.dayPattern, progress.hazard).slice(0, refill));
+      state.houses.push(...generateHouses(ctx).slice(0, refill));
     }
   },
 

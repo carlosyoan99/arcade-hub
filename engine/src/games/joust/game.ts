@@ -447,6 +447,29 @@ export const joustGame = defineGame<JoustState>({
       }
     }
 
+    // Justas entre enemigos (script.js:653-670): gana el centro más alto y ambos rebotan.
+    for (let i = 0; i < state.enemies.length; i++) {
+      const rider = state.enemies[i]!;
+      const riderRect = { x: rider.x, y: rider.y, w: JOUST.playerW, h: JOUST.playerH };
+      for (let j = 0; j < i; j++) {
+        const other = state.enemies[j]!;
+        const otherRect = { x: other.x, y: other.y, w: JOUST.playerW, h: JOUST.playerH };
+        if (!collision.aabbOverlap(riderRect, otherRect)) continue;
+        const riderCenter = rider.y + JOUST.playerH / 2;
+        const otherCenter = other.y + JOUST.playerH / 2;
+        if (riderCenter < otherCenter - 4) {
+          rider.vy = -120;
+          other.vy = 80;
+        } else if (otherCenter < riderCenter - 4) {
+          other.vy = -120;
+          rider.vy = 80;
+        } else {
+          continue;
+        }
+        ctx.emit('enemyJoust', { winner: i, loser: j });
+      }
+    }
+
     for (let i = state.eggs.length - 1; i >= 0; i--) {
       const egg = state.eggs[i]!;
       egg.vy = Math.min(500, egg.vy + JOUST.gravity * dt);

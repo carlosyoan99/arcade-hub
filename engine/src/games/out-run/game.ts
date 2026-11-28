@@ -25,6 +25,11 @@ export const OUT_RUN = {
   turboCooldown: 6,
   stages: 5,
   rivalCount: 8,
+  /** Los 8 rivales del original rotaban sobre 5 colores. */
+  rivalColors: ['#ff3f6e', '#ffd166', '#4ade80', '#38bdf8', '#c084fc'] as const,
+  /** Deriva lateral por unidad de curva y distancia; la usa `step()` y el dibujo. */
+  curveDrift: 0.003,
+  playerPxPerUnit: 46,
   initialTime: 75,
 } as const;
 
@@ -40,6 +45,8 @@ export interface OutRunRival {
   z: number;
   x: number;
   speed: number;
+  /** Índice en `OUT_RUN.rivalColors` (rotación de 5 colores del original). */
+  color: number;
 }
 
 export interface OutRunState {
@@ -83,6 +90,7 @@ function resetOutRun(state: OutRunState, ctx: StepContext): void {
       z: 200 + i * 150 + ctx.rng.range(0, 100),
       x: ctx.rng.range(-0.6, 0.6),
       speed: ctx.rng.range(80, 140),
+      color: i % OUT_RUN.rivalColors.length,
     });
   }
   state.camZ = 0;
@@ -96,9 +104,29 @@ function resetOutRun(state: OutRunState, ctx: StepContext): void {
   ctx.emit('restart', { generation: state.generation });
 }
 
-function curveAt(state: OutRunState, z: number): number {
+export function curveAt(state: OutRunState, z: number): number {
   const index = Math.floor(z / OUT_RUN.segmentLength) % OUT_RUN.segments;
   return state.segments[index]?.curve ?? 0;
+}
+
+/**
+ * Desplazamiento en píxeles de la curva dibujada: integra `curveAt()` entre la
+ * cámara y el segmento visible con la MISMA deriva que aplica `step()` al coche.
+ * Así la curva que ve el jugador es la que empuja al coche.
+ */
+export function roadCenterOffset(state: OutRunState, z: number): number {
+  const step = OUT_RUN.segmentLength;
+  const first = Math.floor(state.camZ / step);
+  const last = Math.floor(z / step);
+  let bend = 0;
+  for (let index = Math.min(first, last); index <= Math.max(first, last); index++) {
+    bend += curveAt(state, index * step);
+  }
+  return clamp(
+    bend * step * OUT_RUN.curveDrift * OUT_RUN.playerPxPerUnit,
+    -OUT_RUN.width * 0.4,
+    OUT_RUN.width * 0.4,
+  );
 }
 
 export const outRunGame = defineGame<OutRunState>({
@@ -176,13 +204,22 @@ export const outRunGame = defineGame<OutRunState>({
       state.player.speed = Math.max(0, state.player.speed - OUT_RUN.friction * dt);
     }
 
+    // Juice: el motor se reporta como evento; el audio (y su oscilador) vive fuera del step.
+    if (state.ticks % 4 === 0) {
+      ctx.emit('engineSound', {
+        speed: state.player.speed / OUT_RUN.maxSpeed,
+        turbo: state.turbo > 0,
+        stage: state.stage + 1,
+      });
+    }
+
     const steering = OUT_RUN.turnSpeed * dt * (state.player.speed / OUT_RUN.maxSpeed) / 100;
     if (ctx.actions.isDown('left')) state.player.x -= steering;
     if (ctx.actions.isDown('right')) state.player.x += steering;
     state.player.x = clamp(state.player.x, -2.5, 2.5);
     const curveBoost = state.stagePattern === 'curve' ? 1.4 : 1;
     state.player.x = clamp(
-      state.player.x + curveAt(state, state.camZ) * state.player.speed * dt * 0.003 * curveBoost,
+      state.player.x + curveAt(state, state.camZ) * state.player.speed * dt * OUT_RUN.curveDrift * curveBoost,
       -2.5,
       2.5,
     );
@@ -243,18 +280,14 @@ export const outRunGame = defineGame<OutRunState>({
     const bands = 44;
     const drawDist = bands * OUT_RUN.segmentLength;
 
-    const centerAt = (z: number, p: number): number => {
-      let bend = 0;
-      for (let i = 0; i < 6; i++) bend += curveAt(state, z + i * OUT_RUN.segmentLength) * (i + 1) * 0.35;
-      return W / 2 + bend * p;
-    };
+    const centerAt = (z: number): number => W / 2 + roadCenterOffset(state, z);
     const project = (dz: number) => {
       const t = clamp(1 - dz / drawDist, 0, 1);
       return {
         t,
         y: horizon + (H - horizon) * t * t,
         half: W * (0.05 + 0.5 * t),
-        center: centerAt(state.camZ + dz, t),
+        center: centerAt(state.camZ + dz),
       };
     };
 
@@ -276,12 +309,16 @@ export const outRunGame = defineGame<OutRunState>({
     for (let b = 0; b < bands; b++) {
       const tFar = b / bands;
       const tNear = (b + 1) / bands;
-      const seg = state.segments[b];
+      // El índice del mundo, no el de banda: colinas y árboles se desplazan con la carretera.
+      const worldIndex =
+        Math.floor((state.camZ + b * OUT_RUN.segmentLength) / OUT_RUN.segmentLength) %
+        OUT_RUN.segments;
+      const seg = state.segments[worldIndex];
       const hill = seg?.hill ?? 0;
       const yFar = horizon + (H - horizon) * tFar * tFar - hill * tFar * 0.35;
       const yNear = horizon + (H - horizon) * tNear * tNear - hill * tNear * 0.35;
-      const cFar = centerAt(state.camZ + tFar * drawDist, tFar);
-      const cNear = centerAt(state.camZ + tNear * drawDist, tNear);
+      const cFar = centerAt(state.camZ + tFar * drawDist);
+      const cNear = centerAt(state.camZ + tNear * drawDist);
       const hFar = W * (0.05 + 0.5 * tFar);
       const hNear = W * (0.05 + 0.5 * tNear);
       ctx.fillStyle = b % 2 === 0 ? '#071b1c' : '#0a2422';
@@ -330,7 +367,7 @@ export const outRunGame = defineGame<OutRunState>({
       const cx = center + rival.x * half;
       const cw = 4 + 22 * t;
       const ch = 3 + 14 * t;
-      ctx.fillStyle = '#ff3f6e';
+      ctx.fillStyle = OUT_RUN.rivalColors[rival.color % OUT_RUN.rivalColors.length] ?? '#ff3f6e';
       ctx.fillRect(cx - cw / 2, y - ch, cw, ch);
       ctx.strokeStyle = '#ffd0dc';
       ctx.lineWidth = 1;
@@ -350,7 +387,7 @@ export const outRunGame = defineGame<OutRunState>({
         ctx.stroke();
       }
     }
-    const px = W / 2 + state.player.x * 46;
+    const px = W / 2 + state.player.x * OUT_RUN.playerPxPerUnit;
     const py = H - 26;
     ctx.fillStyle = turboOn && state.ticks % 8 < 4 ? '#ffffff' : '#24e6ff';
     ctx.beginPath();
