@@ -6,6 +6,8 @@ import { createBindings } from '../src/input/bindings.js';
 import { createInputHost, type InputHost } from '../src/input/host.js';
 import { audioPlugin } from '../src/audio/manager.js';
 import { eventFanoutPlugin } from '../src/render/event-fanout.js';
+import { gameFeelPlugin } from '../src/render/game-feel.js';
+import { progressTrackingPlugin } from '../src/store/progress-tracking.js';
 import { particlesPlugin, PARTICLES_SERVICE, type ParticleSystem } from '../src/render/particles.js';
 import { createCanvasRenderer, type CanvasRenderer } from '../src/render/canvas2d.js';
 import { captureThumbnail } from '../src/render/thumbnail.js';
@@ -54,7 +56,23 @@ const results = el<HTMLElement>('#results');
 const difficultySelect = el<HTMLSelectElement>('#difficulty');
 const canvas = el<HTMLCanvasElement>('#screen');
 
-const presentationPlugins = [eventFanoutPlugin(), particlesPlugin(), audioPlugin()];
+const presentationPlugins = [
+  eventFanoutPlugin(),
+  particlesPlugin(),
+  audioPlugin(),
+  gameFeelPlugin(),
+];
+
+/** Cada juego tiene su propio registro de récords y logros (por modo). */
+function pluginsFor(game: GameDefinition<object>) {
+  return [
+    ...presentationPlugins,
+    progressTrackingPlugin({
+      gameId: game.id,
+      mode: game.meta.modes[0] ?? 'solo',
+    }),
+  ];
+}
 
 /**
  * Mundo lógico de la vista. Coincide con el lienzo de `captureThumbnail`, así
@@ -273,7 +291,7 @@ let activeSeed = DEFAULT_SEED;
 let simulation = createDifficultySimulation(findGame('pong')!, {
   seed: activeSeed,
   difficulty,
-  plugins: presentationPlugins,
+  plugins: pluginsFor(findGame('pong')!),
 });
 let renderer: CanvasRenderer | undefined;
 let host: InputHost | undefined;
@@ -397,7 +415,7 @@ function mount(game: GameDefinition<object>, seed: number): void {
   simulation = createDifficultySimulation(game, {
     seed,
     difficulty,
-    plugins: presentationPlugins,
+    plugins: pluginsFor(game),
   });
   lastTick = 0;
   paused = false;

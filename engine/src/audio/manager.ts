@@ -24,12 +24,19 @@ export const DEFAULT_AUDIO_MAPPING: Readonly<Record<string, AudioRule>> = {
   explode: 'explode',
   crash: 'explode',
   gameover: 'lose',
+  gameOver: 'lose',
   lose: 'lose',
   win: 'win',
   victory: 'win',
   menu: 'click',
   click: 'click',
   start: 'blip',
+  // Juice transversal (eventos emitidos por los juegos, presets del synth).
+  dig: 'click',
+  card: 'coin',
+  boss: 'explode',
+  turbo: 'blip',
+  deliver: 'coin',
 };
 
 export interface AudioManagerOptions {

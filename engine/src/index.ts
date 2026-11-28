@@ -107,11 +107,31 @@ export {
 export { handleLifecycle, type LifecycleOptions, type PausableState } from './game/lifecycle.js';
 export { singlePlayerRules, type SinglePlayerRulesState } from './game/rules.js';
 
+// Progreso persistente (P1): el motor coordina récords y logros, no cada juego.
+export * from './store/progress.js';
+export {
+  PROGRESS_TRACKING_PLUGIN_ID,
+  PROGRESS_TRACKING_SERVICE,
+  type AchievementRule,
+  type ProgressBackend,
+  type ProgressOwner,
+  type ProgressSummary,
+  type ProgressTrackingService,
+  type ProgressTrackingSnapshot,
+} from './game/progress-tracking.js';
+export {
+  PROGRESS_TRACKING_BACKEND,
+  createProgressTrackingService,
+  progressTrackingPlugin,
+  type ProgressTrackingOptions,
+} from './store/progress-tracking.js';
+
 // Presentación (F1): sistemas reutilizables, nunca dentro de los juegos.
 export * from './render/canvas2d.js';
 export * from './render/thumbnail.js';
 export * from './render/camera.js';
 export * from './render/event-fanout.js';
+export * from './render/game-feel.js';
 export * from './render/sprites.js';
 export * from './render/particles.js';
 export * from './render/ui-draw.js';
