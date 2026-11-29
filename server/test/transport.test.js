@@ -148,7 +148,6 @@ test('socket rechaza mensajes malformados sin relaying ni cierre (R3)', async (t
   const cases = [
     ['{', 'bad-json'],
     [JSON.stringify({ v: 1, t: 'input', tick: 1 }), 'bad-actions'],
-    [JSON.stringify({ v: 1, t: 'input', tick: 1, actions: [] }), 'bad-actions'],
     [JSON.stringify({ v: 1, t: 'input', tick: 1, actions: ['up', 'up'] }), 'bad-actions'],
     [JSON.stringify({ v: 1, t: 'input', tick: -1, actions: ['up'] }), 'bad-tick'],
     [JSON.stringify({ v: 1, t: 'hash', tick: 1, value: 'mal hash!' }), 'bad-hash'],
@@ -187,9 +186,13 @@ test('tick fuera de ventana y acciones vacías se rechazan (R3)', async (t) => {
   send(a, { v: 1, t: 'hash', tick: 0, value: '0:aaa' });
   assert.equal((await past).code, 'bad-tick-window');
 
-  const empty = waitFor(a, (m) => m.t === 'error' && m.code === 'bad-actions');
+  // Un tick sin acciones es válido y debe relayarse tal cual.
+  const emptyRelay = waitFor(
+    b,
+    (m) => m.t === 'input' && m.tick === 11 && m.actions.length === 0,
+  );
   send(a, { v: 1, t: 'input', tick: 11, actions: [] });
-  assert.equal((await empty).code, 'bad-actions');
+  assert.deepEqual((await emptyRelay).actions, []);
   assert.equal(b.readyState, WebSocket.OPEN);
 });
 

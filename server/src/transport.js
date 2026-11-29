@@ -130,11 +130,10 @@ export function createRealtimeServer(options = {}) {
             fail('join-required', 'envía join antes de input/hash');
             return;
           }
-          if (
-            message.t === 'input' &&
-            (message.actions.length === 0 || message.actions.length > MAX_ACTIONS_PER_INPUT)
-          ) {
-            fail('bad-actions', `actions debe tener 1..${MAX_ACTIONS_PER_INPUT} acciones`);
+          // Un tick sin acciones es válido: es la cinta de un jugador que no
+          // pulsa nada. Solo se limita el tamaño del array.
+          if (message.t === 'input' && message.actions.length > MAX_ACTIONS_PER_INPUT) {
+            fail('bad-actions', `actions no puede superar ${MAX_ACTIONS_PER_INPUT} acciones`);
             return;
           }
           if (!tickInWindow(lastTick, message.tick)) {

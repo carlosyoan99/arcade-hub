@@ -10,8 +10,8 @@ const HASH_VALUE = '2e062b88-168';
 const ROOM_CODE = 'E2E426';
 const RELAY_URL = `ws://127.0.0.1:${process.env.ARCADE_PORT ?? '8787'}`;
 
-// El relay rechaza `actions: []` (R3): el tick «sin movimiento» usa 'idle'.
-const actionsFor = (tick) => (tick % 3 === 0 ? ['up'] : tick % 3 === 1 ? ['down'] : ['idle']);
+// Un tick sin acciones es válido: se envía `[]` y el motor lo trata como inactivo.
+const actionsFor = (tick) => (tick % 3 === 0 ? ['up'] : tick % 3 === 1 ? ['down'] : []);
 
 /** Abre un WebSocket real desde la página y captura sus tramas con la API de Playwright. */
 async function connect(page) {
@@ -114,7 +114,7 @@ test('dos clientes relayan 36000 ticks (10 min) idénticos sin desync', async ({
   const tapeB = relayFrom(b, idA);
   expect(tapeA).toEqual(tapeB);
   expect(tapeA[0]).toEqual({ tick: 0, actions: ['up'] });
-  expect(tapeA.at(-1)).toEqual({ tick: TICKS - 1, actions: ['idle'] });
+  expect(tapeA.at(-1)).toEqual({ tick: TICKS - 1, actions: [] });
 
   // Los hashes también se relayan y son idénticos; nadie reporta desync.
   const hashesFrom = (client, from) =>

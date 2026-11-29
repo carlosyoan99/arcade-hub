@@ -136,4 +136,27 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 
 Las reglas que sustituyen un logro legacy no expresable con `AchievementRule` (sin evento de "salto", "muerte", "perfección" o tiempo) llevan `description` con la aproximación en el archivo de reglas y se listan como **por verificar** en el informe de entrega; ninguna inventa eventos: todas usan eventos reales del juego correspondiente.
 
+## 8. Ciclo `0.3.0-beta.0` — auditoría final (29-nov-2026)
+
+Cuatro auditorías en `docs/auditoria/beta-03-*.md` (estático, runtime, red, docs/CI). Estado de cierre:
+
+| Hallazgo | Estado |
+| --- | --- |
+| R1 host `null` al salir el host | ✅ corregido: promoción de jugador a host y `room-closed` |
+| R2 cierre remoto/callbacks que lanzan | ✅ corregido: `close`/`error`, `safeCall`, `send()` guardado |
+| R3 `maxPayload`/rate limit/ventana de ticks y `actions: []` | ✅ corregido: 64 KiB, bucket de tokens, ventana; `[]` vuelve a ser un tick válido y el E2E lo usa |
+| R4 crecimiento del mapa de hashes | ✅ corregido: poda deslizante en `recordHash`/`checkHashes` |
+| R5/R6 espectadores ilimitados y salas sin TTL | ✅ corregido: tope 8, heartbeat y `prune()` |
+| P1-1 canvas bajo el pliegue a 1280×800 | ✅ corregido: `max-height`, CSS `:has`, sin scroll vertical |
+| P1-2/P1-3 táctil incompleto en 9 juegos | ✅ corregido: 44 botones táctiles, 9 juegos, E2E dedicada |
+| A-01/A-02 versiones y P0 obsoletos en docs | ✅ corregido: `0.3.0-beta.0`, banner histórico en `hub-y-estandar.md` |
+| A-03/A-04 CI podía publicar con E2E rojo y publicaba todo el repo | ✅ corregido: E2E como gate en `deploy.yml` y artefacto `site/` mínimo |
+| Estático: snapshot de progresión incompleto | ✅ corregido: `rngState` y `ddaSamples` en `snapshot/restore` con test de divergencia |
+| Estático: `hash()` ignoraba progresión/acciones/timers | ✅ corregido: envelope hasheado; golden actualizado a `2e062b88-168` (cambio intencional, documentado) |
+| Estático: puntero ausente en replay/headless | ✅ corregido: `pointerAt` en `runHeadless` con test sobre Missile Command |
+
+**Nota sobre el hash:** el valor anterior `600:3336926330:e22d095e-20` solo cubría tick+RNG+estado; el nuevo `2e062b88-168` incluye progresión, entradas y timers, por lo que detecta desyncs que antes pasaban desapercibidos. Se actualizaron todas las referencias.
+
+**Evidencia final:** 468 tests Vitest (42 archivos), 18 servidor, 2 protocolo, 23 E2E, `typecheck` limpio, builds OK, working tree limpio.
+
 **Valoración final presentada al usuario (28-nov-2026):** las cinco cuestiones abiertas están cerradas o aprobadas (Puyo P2 diferido a v1.1; prueba online ampliada a 36 000 ticks), y las regresiones originales están verificadas. La versión pasó a **`0.3.0-beta.0`** para una última auditoría; no se promociona a `rc` sin la aprobación explícita del usuario tras esa auditoría.

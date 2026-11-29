@@ -1,9 +1,10 @@
 import { createSimulation, type SimulationOptions } from '../core/simulation.js';
-import type { InputFrame } from '../input/virtual.js';
+import type { InputFrame, PointerFrame } from '../input/virtual.js';
 
 export interface HeadlessOptions<S extends object> extends SimulationOptions<S> {
   readonly ticks: number;
   readonly inputsAt?: (tick: number) => InputFrame;
+  readonly pointerAt?: (tick: number) => PointerFrame | undefined;
 }
 
 export interface HeadlessResult {
@@ -21,6 +22,10 @@ export function runHeadless<S extends object>(options: HeadlessOptions<S>): Head
   let events = 0;
 
   for (let tick = 1; tick <= options.ticks; tick++) {
+    const pointer = options.pointerAt?.(tick);
+    if (pointer !== undefined) {
+      simulation.actions.setPointer(pointer.x, pointer.y, pointer.active ?? true);
+    }
     simulation.tick(options.inputsAt?.(tick) ?? []);
     events += simulation.events.drain().length;
   }
