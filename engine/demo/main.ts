@@ -145,9 +145,9 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Botones en pantalla para juegos donde un solo tap no alcanza todas las
- * acciones (Cell Swarm y Q*bert). Escriben en `ActionState`, la misma vía que
- * teclado, mando y puntero; no contienen lógica de juego.
+ * Barra contextual en pantalla: D-pad/acciones primarias y secundarias que un
+ * tap sobre el canvas no alcanza. Escribe en `ActionState`, la misma vía que
+ * teclado, mando y puntero; no contiene lógica de juego.
  */
 function renderTouchActions(game: GameDefinition<object>): void {
   const buttons = touchActionsFor(game).map(({ action, label }) => {
@@ -182,25 +182,38 @@ function controlsFor(game: GameDefinition<object>): string {
   return `${base} · P pausa · R reinicio · F pantalla completa`;
 }
 
-function thumbFor(game: GameDefinition<object>): HTMLImageElement | null {
-  const image = document.createElement('img');
-  image.className = 'card__thumb';
-  image.alt = game.meta.title;
-  image.decoding = 'async';
+/** DataURL por juego: se calcula una vez y se reutiliza en cada render de la vitrina. */
+const thumbnailCache = new Map<string, string | null>();
+
+function thumbnailDataFor(game: GameDefinition<object>): string | null {
+  const cached = thumbnailCache.get(game.id);
+  if (cached !== undefined) return cached;
+  let source: string | null = null;
   try {
-    const source = captureThumbnail(game, {
+    const data = captureThumbnail(game, {
       seed: DEFAULT_SEED,
       tick: 12,
       width: 320,
       height: 200,
       viewport: viewportFor(game.id),
     });
-    if (!source.startsWith('data:image/')) throw new Error('Captura vacía');
-    image.src = source;
-    return image;
+    if (data.startsWith('data:image/')) source = data;
   } catch {
-    return null;
+    // Un juego sin miniatura no rompe la vitrina: se usa el fallback visual.
   }
+  thumbnailCache.set(game.id, source);
+  return source;
+}
+
+function thumbFor(game: GameDefinition<object>): HTMLImageElement | null {
+  const source = thumbnailDataFor(game);
+  if (source === null) return null;
+  const image = document.createElement('img');
+  image.className = 'card__thumb';
+  image.alt = game.meta.title;
+  image.decoding = 'async';
+  image.src = source;
+  return image;
 }
 
 function cardElement(game: GameDefinition<object>, index: number): HTMLLIElement {
@@ -243,9 +256,9 @@ function renderGrid(query: string): void {
   const games = filterGames(GAMES, query);
   const cards = games.map((game, index) => cardElement(game, index));
   grid.replaceChildren(...cards);
-  count.textContent = `${games.length} títulos`;
+  count.textContent = `${games.length} ${games.length === 1 ? 'título' : 'títulos'}`;
   empty.hidden = games.length > 0;
-  results.textContent = `${games.length} ${games.length === 1 ? 'juego' : 'juegos'} encontrados`;
+  results.textContent = `${games.length} ${games.length === 1 ? 'juego encontrado' : 'juegos encontrados'}`;
 }
 
 const DIFFICULTY_LABELS: Readonly<Record<Difficulty, string>> = {
@@ -407,6 +420,9 @@ function showHub(message = 'Vitrina de juegos'): void {
   if (document.fullscreenElement !== null) void document.exitFullscreen().catch(() => undefined);
   stage.hidden = true;
   shelf.hidden = false;
+  // La vitrina se construye al volver a ella, no al abrir un juego: las
+  // miniaturas ya están cacheadas por id, así que reentrar es barato.
+  renderGrid(search.value);
   document.title = `Arcade Engine · ${GAMES.length} juegos`;
   status.textContent = message;
 }
@@ -431,6 +447,10 @@ function mount(game: GameDefinition<object>, seed: number): void {
     background: '#080a12',
   });
   canvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
+  // El CSS limita la altura del lienzo al viewport; estas variables mantienen
+  // la proporción del mundo al calcular el ancho máximo (letterbox sin deformar).
+  canvas.style.setProperty('--ratio-w', String(viewport.width));
+  canvas.style.setProperty('--ratio-h', String(viewport.height));
   canvas.setAttribute('aria-label', `Pantalla de ${game.meta.title}`);
   seedOutput.textContent = String(seed);
   const initialHash = simulation.hash();
@@ -438,6 +458,7 @@ function mount(game: GameDefinition<object>, seed: number): void {
   hashOutput.dataset.initialHash = initialHash;
   stageTitle.textContent = game.meta.title;
   hint.textContent = controlsFor(game);
+  hint.title = hint.textContent;
   renderTouchActions(game);
   shelf.hidden = true;
   stage.hidden = false;
@@ -571,5 +592,4 @@ back.addEventListener('click', () => {
 window.addEventListener('hashchange', syncRoute);
 
 applyTheme(theme);
-renderGrid('');
 syncRoute();

@@ -1,6 +1,6 @@
 # TODO — Arcade Engine
 
-> Estado: **F0-F7 completados y validados**. Versión `1.0.0-rc.0` (pre-release; `1.0.0` definitiva tras verificar el despliegue en GitHub Pages). Hub legacy retirado el 26-nov-2026 (referencia histórica en `docs/`).
+> Estado: **F0-F7 completados y validados**. Versión **`0.3.0-beta.0`**, ciclo de auditoría final; `rc` solo tras aprobar la auditoría. Hub legacy retirado el 26-nov-2026 (referencia histórica en `docs/`).
 
 ## Hecho
 
@@ -17,9 +17,10 @@
 - **Retirada del legacy:** código viejo eliminado; ver `docs/plan-retirada-legacy.md` (rollback con `git revert`).
 - **Documentación:** `docs/arquitectura.md`, DDT F0/F1/F2/F3/F5, investigación de dificultad, decisiones de skills, README/AGENTS/CLAUDE/CONTRIBUTING/TODO.
 
-**Validado:** golden hash `600:3336926330:e22d095e-20`; 0 `<iframe>` en la raíz; 5/5 tests E2E (incluye relay de 600 ticks sin desync).
+**Validado:** golden hash `2e062b88-168`; 0 `<iframe>` en la raíz; 5/5 tests E2E (incluye relay de 600 ticks sin desync).
 
 ## Pendiente
 
-1. Verificar el despliegue en GitHub Pages tras el push a `main` y promocionar `1.0.0-rc.0` → `1.0.0`.
+1. Cerrar los hallazgos de la auditoría `0.3.0-beta.0` (`docs/auditoria/beta-03-*.md`) y solo entonces proponer `rc`.
+2. Verificar el despliegue en GitHub Pages tras el push a `main` y promocionar `rc` → `1.0.0`.
 2. Prueba manual de 10 minutos de Pong/Snake/Tetris online (la E2E cubre 600 ticks automatizados; falta la sesión humana).

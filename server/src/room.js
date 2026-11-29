@@ -6,6 +6,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import {
   HASH_INTERVAL,
   MAX_PLAYERS_PER_ROOM,
+  MAX_SPECTATORS_PER_ROOM,
   desyncMessage,
   errorMessage,
   joined,
@@ -16,9 +17,11 @@ import {
 } from './protocol.js';
 
 export class Room {
-  constructor(code, seed) {
+  constructor(code, seed, options = {}) {
     this.code = code;
     this.seed = seed >>> 0;
+    this.now = options.now ?? Date.now;
+    this.lastActivity = this.now();
     /** @type {Map<string, {id:string,name:string,role:string,send:(m:object)=>void}>} */
     this.members = new Map();
     this.hostId = null;
@@ -38,6 +41,10 @@ export class Room {
 
   get empty() {
     return this.members.size === 0;
+  }
+
+  touch() {
+    this.lastActivity = this.now();
   }
 
   broadcast(message, exceptId) {
@@ -66,26 +73,45 @@ export class Room {
     if (role === 'player' && this.players.length >= MAX_PLAYERS_PER_ROOM) {
       return { ok: false, error: 'room-full' };
     }
+    if (role === 'spectator' && this.spectators.length >= MAX_SPECTATORS_PER_ROOM) {
+      return { ok: false, error: 'spectators-full' };
+    }
+    this.touch();
     client.role = role;
     this.members.set(client.id, client);
     if (this.hostId === null && role === 'player') this.hostId = client.id;
     this.broadcast(peerJoined(client), client.id);
-    this.broadcastSnapshot();
+    if (this.hostId === null) {
+      // R1: todavía no hay host; no se puede emitir un `joined` válido.
+      client.send(errorMessage('waiting-for-host', 'esperando a que se una un jugador'));
+    } else {
+      this.broadcastSnapshot();
+    }
     return { ok: true, room: this };
   }
 
   leave(id) {
     if (!this.members.delete(id)) return false;
+    this.touch();
     for (const byPlayer of this.hashes.values()) byPlayer.delete(id);
-    if (this.hostId === id) this.hostId = this.players[0]?.id ?? null;
+    if (this.hostId === id) {
+      // R1: promover al siguiente jugador; si no queda ninguno, avisar y dejar
+      // que RoomRegistry cierre la sala. Nunca se emite `hostId: null`.
+      this.hostId = this.players[0]?.id ?? null;
+    }
     this.broadcast(peerLeft(id));
-    if (!this.empty) this.broadcastSnapshot();
+    if (this.hostId === null && !this.empty) {
+      this.broadcast(errorMessage('room-closed', 'no quedan jugadores en la sala'));
+    } else if (!this.empty) {
+      this.broadcastSnapshot();
+    }
     return true;
   }
 
   /** Relaya input/hash a los demás miembros (jugadores y espectadores). */
   relay(client, message) {
     if (!this.members.has(client.id)) return { ok: false, error: 'not-in-room' };
+    this.touch();
     if (client.role === 'spectator') {
       client.send(errorMessage('spectator-read-only', 'un espectador no envía inputs ni hashes'));
       return { ok: false, error: 'spectator-read-only' };
@@ -137,6 +163,8 @@ export class RoomRegistry {
   constructor(options = {}) {
     this.rooms = new Map();
     this.seedFactory = options.seedFactory ?? (() => randomBytes(4).readUInt32BE(0));
+    this.now = options.now ?? Date.now;
+    this.ttlMs = options.ttlMs ?? 5 * 60 * 1000;
   }
 
   get size() {
@@ -150,7 +178,7 @@ export class RoomRegistry {
   join(code, client, role) {
     let room = this.rooms.get(code);
     if (room === undefined) {
-      room = new Room(code, this.seedFactory());
+      room = new Room(code, this.seedFactory(), { now: this.now });
       this.rooms.set(code, room);
     }
     const result = room.join(client, role);
@@ -163,8 +191,30 @@ export class RoomRegistry {
     if (room === undefined) return false;
     client.room = undefined;
     const left = room.leave(client.id);
-    if (room.empty) this.rooms.delete(room.code);
+    // R1: sin jugadores no puede existir un host válido: se cierra la sala y se
+    // desvincula a los espectadores para que puedan hacer join de otra.
+    if (room.empty || room.players.length === 0) {
+      for (const member of room.members.values()) member.room = undefined;
+      this.rooms.delete(room.code);
+    }
     return left;
+  }
+
+  /** R6: cierra salas sin actividad durante ttlMs. Devuelve cuántas se cerraron. */
+  prune(now = this.now()) {
+    let removed = 0;
+    for (const [code, room] of this.rooms) {
+      if (now - room.lastActivity < this.ttlMs) continue;
+      const error = errorMessage('room-timeout', 'sala cerrada por inactividad');
+      for (const member of room.members.values()) {
+        member.room = undefined;
+        member.send(error);
+      }
+      room.members.clear();
+      this.rooms.delete(code);
+      removed += 1;
+    }
+    return removed;
   }
 
   relay(client, message) {
@@ -173,6 +223,10 @@ export class RoomRegistry {
   }
 
   closeAll() {
+    for (const room of this.rooms.values()) {
+      for (const member of room.members.values()) member.room = undefined;
+      room.members.clear();
+    }
     this.rooms.clear();
   }
 }

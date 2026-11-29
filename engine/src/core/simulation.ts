@@ -91,6 +91,7 @@ export function createSimulation<S extends object>(options: SimulationOptions<S>
   const actions = createActionState();
   const services = createServiceRegistry();
   const stateOps = createStateOps<S>();
+  const envelopeOps = createStateOps<Record<string, unknown>>();
 
   const ctx: StepContext = {
     clock,
@@ -156,7 +157,16 @@ export function createSimulation<S extends object>(options: SimulationOptions<S>
       actions.endTick();
     },
     hash(): string {
-      return `${clock.tick}:${rng.state}:${stateOps.hash(state)}`;
+      // El desync puede vivir fuera del estado del juego (progresión, entradas,
+      // timers): incluir todo lo simulado evita que pase desapercibido.
+      return envelopeOps.hash({
+        tick: clock.tick,
+        rng: rng.state,
+        progression: progression.snapshot(),
+        actions: actions.snapshot(),
+        timers: scheduler.pending(),
+        state: state as unknown as Record<string, unknown>,
+      });
     },
     snapshot(): SimulationSnapshot<S> {
       return {

@@ -151,7 +151,7 @@ Después de v1, los demás juegos del hub se migran uno a uno si encajan. Dino R
 
 ## 11. Calidad y herramientas
 
-- **Tests (Vitest):** unitarios del motor; **determinismo** (misma semilla + mismos inputs ⇒ mismo hash tras N ticks); replays *golden* (hash `600:3336926330:e22d095e-20`); fuzz de entradas; todas las acciones documentadas son alcanzables por teclado, gamepad y táctil.
+- **Tests (Vitest):** unitarios del motor; **determinismo** (misma semilla + mismos inputs ⇒ mismo hash tras N ticks); replays *golden* (hash `2e062b88-168`); fuzz de entradas; todas las acciones documentadas son alcanzables por teclado, gamepad y táctil.
 - **Lint y formato:** ESLint + Prettier como devDependencies (ya usados en el hub).
 - **Rendimiento:** presupuesto de simulación < 4 ms/tick y 60 FPS en un móvil de gama media.
 - **Accesibilidad:** `aria-live`, `prefers-reduced-motion`, remapeo de teclas y soporte de flechas y WASD siempre.

@@ -37,6 +37,14 @@ jobs:
       - name: Unit tests (servidor de salas)
         run: npm test -w @arcade/server
 
+      - name: Unit tests (protocolo compartido)
+        run: npm test -w @arcade/protocol
+
+      - name: Browser E2E (Firefox)
+        run: |
+          npx playwright install --with-deps firefox
+          npm run test:e2e
+
       - name: Build library and HUB
         run: npm run build && npm run build:hub
 
@@ -58,10 +66,15 @@ jobs:
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
+      - name: Assemble static site
+        run: |
+          mkdir -p site
+          cp -r index.html assets favicon.svg robots.txt sitemap.xml site/
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
+          path: 'site'
 
       - name: Deploy to GitHub Pages
         id: deployment

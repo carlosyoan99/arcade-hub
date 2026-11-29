@@ -30,7 +30,7 @@ tools/    headless runner, replay
 
 ## Bucle y determinismo
 
-60 Hz fijos con acumulador; `alpha = accumulator / dt` solo para render; máximo 5 sub-pasos y 250 ms por frame. El reloj de simulación es `tick * dt`; `step()` nunca lee reloj real. RNG xorshift32; `rngFor(namespace)` deriva streams sin consumir el principal. Hash FNV-1a sobre serialización estable con claves ordenadas. Golden: `600:3336926330:e22d095e-20`.
+60 Hz fijos con acumulador; `alpha = accumulator / dt` solo para render; máximo 5 sub-pasos y 250 ms por frame. El reloj de simulación es `tick * dt`; `step()` nunca lee reloj real. RNG xorshift32; `rngFor(namespace)` deriva streams sin consumir el principal. Hash FNV-1a sobre serialización estable con claves ordenadas. Golden: `2e062b88-168`.
 
 ## Plugins
 
@@ -53,7 +53,7 @@ defineGame<S>({
 
 ## Validación
 
-`npm test` (334 tests del engine), `npm run test:server`, `npm run typecheck`, `npm run build`, `npm run build:hub` y `npm run headless -w @arcade/engine -- --ticks 600 --seed 12345` (hash golden `600:3336926330:e22d095e-20`).
+`npm test` (334 tests del engine), `npm run test:server`, `npm run typecheck`, `npm run build`, `npm run build:hub` y `npm run headless -w @arcade/engine -- --ticks 600 --seed 12345` (hash golden `2e062b88-168`).
 
 ## HUB publicado y legado
 

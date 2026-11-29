@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   HASH_INTERVAL,
+  MAX_ACTIONS_PER_INPUT,
   MAX_PLAYERS_PER_ROOM,
+  MAX_SPECTATORS_PER_ROOM,
   NET_VERSION,
   ProtocolError,
   desyncMessage,
   encode,
+  joined,
   parseClientMessage,
   parseClientText,
   parseServerMessage,
@@ -18,6 +21,8 @@ test('el paquete compartido expone el contrato v1 completo', () => {
   assert.equal(NET_VERSION, 1);
   assert.equal(HASH_INTERVAL, 30);
   assert.equal(MAX_PLAYERS_PER_ROOM, 4);
+  assert.equal(MAX_SPECTATORS_PER_ROOM, 8);
+  assert.equal(MAX_ACTIONS_PER_INPUT, 16);
   assert.equal(parseClientMessage({ v: 1, t: 'left' }).t, 'left');
   assert.deepEqual(parseServerMessage(welcome('host-1')), welcome('host-1'));
   assert.equal(parseServerText(encode(desyncMessage(30, []))).t, 'desync');
@@ -35,5 +40,18 @@ test('la validación compartida rechaza envelopes rotos y versión incorrecta', 
   assert.throws(
     () => parseClientText('{'),
     (error) => error.code === 'bad-json',
+  );
+  // Invariante R1: el constructor no debe emitir un snapshot con host nulo.
+  assert.throws(
+    () =>
+      joined({
+        code: 'ABCD',
+        id: 's1',
+        hostId: null,
+        seed: 1,
+        players: [],
+        spectators: [],
+      }),
+    (error) => error instanceof ProtocolError && error.code === 'bad-id',
   );
 });

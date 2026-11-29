@@ -81,6 +81,51 @@ describe('net/lockstep — cinta por tick, delay y hashes', () => {
     expect(reports).toHaveLength(1);
   });
 
+  it('mantiene los hashes acotados aunque todos coincidan (R4)', () => {
+    const lockstep = createLockstep({
+      players: ['p1', 'p2'],
+      localId: 'p1',
+      hashInterval: 10,
+    });
+    for (let tick = 10; tick <= 2000; tick += 10) {
+      lockstep.recordHash('p1', tick, `${tick}:aaa`);
+      lockstep.recordHash('p2', tick, `${tick}:aaa`);
+      expect(lockstep.checkHashes(tick)).toBeUndefined();
+      expect(lockstep.hashTicks).toBeLessThanOrEqual(2 + 2);
+    }
+  });
+
+  it('reset limpia cinta, hashes y reportes conservando el roster (R5/R6)', () => {
+    const reports: DesyncReport[] = [];
+    const lockstep = createLockstep({
+      players: ['p1', 'p2'],
+      localId: 'p1',
+      hashInterval: 10,
+      onDesync: (report) => reports.push(report),
+    });
+
+    lockstep.submit('p1', 1, ['up']);
+    lockstep.submit('p2', 1, []);
+    expect(lockstep.hasFrame(1)).toBe(true);
+    lockstep.recordHash('p1', 10, '10:aaa');
+    lockstep.recordHash('p2', 10, '10:bbb');
+    expect(lockstep.checkHashes(10)?.tick).toBe(10);
+
+    lockstep.reset();
+
+    expect(lockstep.players()).toEqual(['p1', 'p2']);
+    expect(lockstep.hasFrame(1)).toBe(false);
+    expect(lockstep.hashTicks).toBe(0);
+    expect(lockstep.advance(0)).toBeUndefined();
+    lockstep.submit('p1', 0, []);
+    lockstep.submit('p2', 0, []);
+    expect(lockstep.advance(0)).toEqual([]);
+    lockstep.recordHash('p1', 10, '10:ccc');
+    lockstep.recordHash('p2', 10, '10:ddd');
+    expect(lockstep.checkHashes(10)?.tick).toBe(10);
+    expect(reports).toHaveLength(2);
+  });
+
   it('soporta jugadores que llegan tarde y eliminar jugadores', () => {
     const lockstep = createLockstep({ players: ['p1'], localId: 'p1' });
     lockstep.addPlayer('p2', 3);

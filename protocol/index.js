@@ -12,6 +12,9 @@ export const MAX_ACTION_LENGTH = 32;
 export const MAX_HASH_LENGTH = 128;
 export const HASH_INTERVAL = 30;
 export const MAX_PLAYERS_PER_ROOM = 4;
+export const MAX_SPECTATORS_PER_ROOM = 8;
+/** Política del relay: tope por debajo del máximo del contrato (MAX_ACTIONS). */
+export const MAX_ACTIONS_PER_INPUT = 16;
 
 const ACTION_RE = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
 const CODE_RE = /^[A-Z0-9]{4,8}$/;
@@ -266,8 +269,10 @@ export function joined({ code, id, hostId, seed, players, spectators }) {
     v: NET_VERSION,
     t: 'joined',
     code,
-    id,
-    hostId,
+    // hostId siempre es un id válido: si no queda ningún jugador, la sala se cierra
+    // en lugar de emitir un snapshot con host nulo (el cliente lo rechazaría).
+    id: readId(id),
+    hostId: readId(hostId),
     seed: seed >>> 0,
     players: players.map(toInfo),
     spectators: spectators.map(toInfo),

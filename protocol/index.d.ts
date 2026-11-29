@@ -11,6 +11,8 @@ export declare const MAX_ACTION_LENGTH: 32;
 export declare const MAX_HASH_LENGTH: 128;
 export declare const HASH_INTERVAL: 30;
 export declare const MAX_PLAYERS_PER_ROOM: 4;
+export declare const MAX_SPECTATORS_PER_ROOM: 8;
+export declare const MAX_ACTIONS_PER_INPUT: 16;
 
 export declare class ProtocolError extends Error {
   readonly code: string;
@@ -70,6 +72,7 @@ export interface JoinedMessage {
   readonly t: 'joined';
   readonly code: string;
   readonly id: string;
+  /** Siempre un id válido: la sala se cierra antes que emitir `null`. */
   readonly hostId: string;
   readonly seed: number;
   readonly players: readonly PlayerInfo[];

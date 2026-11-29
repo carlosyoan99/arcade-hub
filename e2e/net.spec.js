@@ -1,15 +1,17 @@
 import { expect, test } from '@playwright/test';
+// Única fuente del contrato v1: @arcade/protocol (engine y servidor solo reexportan).
+import { HASH_INTERVAL, NET_VERSION } from '@arcade/protocol';
 
-// Espejo de engine/src/net/protocol.ts y server/src/protocol.js (v1).
-const V = 1;
+const V = NET_VERSION;
 /** 10 minutos de simulación a 60 Hz: sustituye la prueba manual online. */
 const TICKS = 36_000;
-const HASH_INTERVAL = 30;
-const HASH_VALUE = '600:3336926330:e22d095e-20';
+// Golden del motor, no una constante del protocolo.
+const HASH_VALUE = '2e062b88-168';
 const ROOM_CODE = 'E2E426';
 const RELAY_URL = `ws://127.0.0.1:${process.env.ARCADE_PORT ?? '8787'}`;
 
-const actionsFor = (tick) => (tick % 3 === 0 ? ['up'] : tick % 3 === 1 ? ['down'] : []);
+// El relay rechaza `actions: []` (R3): el tick «sin movimiento» usa 'idle'.
+const actionsFor = (tick) => (tick % 3 === 0 ? ['up'] : tick % 3 === 1 ? ['down'] : ['idle']);
 
 /** Abre un WebSocket real desde la página y captura sus tramas con la API de Playwright. */
 async function connect(page) {
@@ -80,16 +82,21 @@ test('dos clientes relayan 36000 ticks (10 min) idénticos sin desync', async ({
   const tape = Array.from({ length: TICKS }, (_, tick) => actionsFor(tick));
   const sendTape = (pageUnderTest) =>
     pageUnderTest.evaluate(
-      ({ actions, interval, value }) => {
+      async ({ actions, interval, value, version }) => {
         const socket = window.__arcadeSocket;
         for (let tick = 0; tick < actions.length; tick++) {
-          socket.send(JSON.stringify({ v: 1, t: 'input', tick, actions: actions[tick] }));
+          socket.send(JSON.stringify({ v: version, t: 'input', tick, actions: actions[tick] }));
           if (tick > 0 && tick % interval === 0) {
-            socket.send(JSON.stringify({ v: 1, t: 'hash', tick, value }));
+            socket.send(JSON.stringify({ v: version, t: 'hash', tick, value }));
+          }
+          // El relay aplica rate limit (1000 msg/s): se reparte la cinta en
+          // bloques de 500 ticks (~860 msg/s con los hashes) con pocas esperas.
+          if (tick > 0 && tick % 500 === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 600));
           }
         }
       },
-      { actions: tape, interval: HASH_INTERVAL, value: HASH_VALUE },
+      { actions: tape, interval: HASH_INTERVAL, value: HASH_VALUE, version: V },
     );
   await Promise.all([sendTape(page), sendTape(second)]);
 
@@ -107,7 +114,7 @@ test('dos clientes relayan 36000 ticks (10 min) idénticos sin desync', async ({
   const tapeB = relayFrom(b, idA);
   expect(tapeA).toEqual(tapeB);
   expect(tapeA[0]).toEqual({ tick: 0, actions: ['up'] });
-  expect(tapeA.at(-1)).toEqual({ tick: TICKS - 1, actions: [] });
+  expect(tapeA.at(-1)).toEqual({ tick: TICKS - 1, actions: ['idle'] });
 
   // Los hashes también se relayan y son idénticos; nadie reporta desync.
   const hashesFrom = (client, from) =>

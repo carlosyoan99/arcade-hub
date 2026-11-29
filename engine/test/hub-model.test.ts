@@ -386,4 +386,38 @@ describe('hub-model · acciones táctiles y de gamepad', () => {
       target.emit('keyup', key(code));
     }
   });
+
+  it('los nueve juegos del informe tienen barra táctil con acciones registradas', () => {
+    const expected: Readonly<Record<string, readonly string[]>> = {
+      frogger: ['up', 'left', 'down', 'right'],
+      'pac-man': ['up', 'left', 'down', 'right'],
+      'out-run': ['left', 'right', 'accel', 'brake', 'turbo'],
+      'pole-position': ['left', 'right', 'accel', 'brake', 'turbo'],
+      defender: ['fire', 'bomb', 'hyperspace', 'nuclear'],
+      'double-dragon': ['punch', 'kick', 'combo'],
+      'moon-patrol': ['jump', 'fireUp'],
+      'missile-command': ['aimLeft', 'aimRight', 'aimUp', 'aimDown', 'fire'],
+      'neon-nexus': [
+        'card1', 'card2', 'card3', 'upgradeAtk', 'upgradeHp', 'upgradeSpd', 'shop',
+        'buyMaxHp', 'buyAtkBonus', 'buyStartShield', 'buyRegenBonus', 'closeShop',
+      ],
+    };
+    for (const [id, actions] of Object.entries(expected)) {
+      const game = findGame(id)!;
+      const buttons = touchActionsFor(game);
+      expect(buttons.map((entry) => entry.action), `${id}: barra táctil`).toEqual(actions);
+      for (const button of buttons) {
+        expect(game.actions, `${id}:${button.action} no registrada`).toContain(button.action);
+        expect(button.label.length, `${id}:${button.action} sin etiqueta`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('ningún juego ofrece una acción táctil que no esté registrada', () => {
+    for (const game of GAMES) {
+      for (const button of touchActionsFor(game)) {
+        expect(game.actions, `${game.id}:${button.action}`).toContain(button.action);
+      }
+    }
+  });
 });

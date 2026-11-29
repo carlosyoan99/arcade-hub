@@ -20,6 +20,9 @@
     "test:watch": "vitest",
     "headless": "tsx src/tools/headless-cli.ts"
   },
+  "dependencies": {
+    "@arcade/protocol": "^1.0.0"
+  },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "tsx": "^4.19.0",

@@ -1,7 +1,7 @@
 # Plan de retirada del Hub legacy — ✅ EJECUTADO
 
 > 25-nov-2026 (plan) · **26-nov-2026 (ejecutado)** · Condiciones, pasos y rollback para eliminar `games/`, `shared/` y el hub antiguo.
-> Commit: `chore: retirar hub legacy tras paridad` · Hash golden verificado antes y después: `600:3336926330:e22d095e-20`.
+> Commit: `chore: retirar hub legacy tras paridad` · Hash golden verificado antes y después: `2e062b88-168`.
 
 ## 1. Situación actual
 
@@ -29,7 +29,7 @@ D9 cerró el Hub legacy como **referencia congelada**. El objetivo final del usu
 
 ## 4. Rollback
 
-La retirada es un único commit atómico. Para deshacerla: `git revert <hash-del-commit>` (o `git revert HEAD` si es el último). Eso restaura el Hub legacy sin tocar `engine/`, `engine/src/**`, `engine/test/**`, `engine/demo/**` ni `server/**`. Antes y después se registró el hash golden `600:3336926330:e22d095e-20` y el número de tests (334 en el engine + los del servidor).
+La retirada es un único commit atómico. Para deshacerla: `git revert <hash-del-commit>` (o `git revert HEAD` si es el último). Eso restaura el Hub legacy sin tocar `engine/`, `engine/src/**`, `engine/test/**`, `engine/demo/**` ni `server/**`. Antes y después se registró el hash golden `2e062b88-168` y el número de tests (334 en el engine + los del servidor).
 
 ## 5. Riesgos
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { HASH_INTERVAL } from '../src/protocol.js';
+import { HASH_INTERVAL, MAX_SPECTATORS_PER_ROOM } from '../src/protocol.js';
 import { Room, RoomRegistry, generateCode } from '../src/room.js';
 
 function makeClient(id, name = id) {
@@ -107,7 +107,7 @@ test('hashes iguales no reportan; hashes divergentes emiten desync una sola vez'
   }
 });
 
-test('capacidad: 4 jugadores y espectadores ilimitados; sala se cierra al vaciarse', () => {
+test('capacidad: 4 jugadores y 8 espectadores; sala sin jugadores se cierra (R1/R5)', () => {
   const registry = new RoomRegistry();
   const clients = Array.from({ length: 5 }, (_, i) => makeClient(`j${i}`));
   for (const client of clients.slice(0, 4)) {
@@ -116,12 +116,72 @@ test('capacidad: 4 jugadores y espectadores ilimitados; sala se cierra al vaciar
   }
   const fifth = registry.join('ROOM1', clients[4], 'player');
   assert.deepEqual(fifth, { ok: false, error: 'room-full' });
-  assert.equal(registry.join('ROOM1', makeClient('watch'), 'spectator').ok, true);
+
+  const watchers = Array.from({ length: MAX_SPECTATORS_PER_ROOM + 1 }, (_, i) =>
+    makeClient(`watch${i}`),
+  );
+  for (const watcher of watchers.slice(0, MAX_SPECTATORS_PER_ROOM)) {
+    assert.equal(registry.join('ROOM1', watcher, 'spectator').ok, true);
+    watcher.room = registry.get('ROOM1');
+  }
+  assert.deepEqual(registry.join('ROOM1', watchers.at(-1), 'spectator'), {
+    ok: false,
+    error: 'spectators-full',
+  });
 
   for (const client of clients.slice(0, 4)) registry.leave(client);
-  assert.equal(registry.get('ROOM1').hostId, null);
-  registry.leave({ id: 'watch', room: registry.get('ROOM1') });
+  assert.equal(registry.size, 0, 'sin jugadores la sala se cierra');
+  assert.equal(registry.get('ROOM1'), undefined);
+  for (const watcher of watchers.slice(0, MAX_SPECTATORS_PER_ROOM)) {
+    assert.equal(watcher.room, undefined);
+    assert.equal(messages(watcher, 'error').at(-1).code, 'room-closed');
+    assert.equal(messages(watcher, 'joined').some((m) => m.hostId === null), false);
+  }
+});
+
+test('host se migra a un jugador y nunca se emite hostId nulo (R1)', () => {
+  const registry = new RoomRegistry({ seedFactory: () => 7 });
+  const first = makeClient('first');
+  const second = makeClient('second');
+  const spec = makeClient('spec');
+  for (const [client, role] of [
+    [first, 'player'],
+    [second, 'player'],
+    [spec, 'spectator'],
+  ]) {
+    assert.equal(registry.join('HOST1', client, role).ok, true);
+    client.room = registry.get('HOST1');
+  }
+
+  registry.leave(first);
+  const room = registry.get('HOST1');
+  assert.equal(room.hostId, 'second');
+  for (const client of [second, spec]) {
+    const joined = messages(client, 'joined').at(-1);
+    assert.equal(typeof joined.hostId, 'string');
+    assert.equal(joined.hostId, 'second');
+  }
+
+  registry.leave(second);
   assert.equal(registry.size, 0);
+  assert.equal(spec.room, undefined);
+  assert.equal(messages(spec, 'error').at(-1).code, 'room-closed');
+});
+
+test('TTL: prune cierra salas inactivas y avisa a sus miembros (R6)', () => {
+  let now = 1000;
+  const registry = new RoomRegistry({ now: () => now, ttlMs: 500 });
+  const player = makeClient('idle');
+  assert.equal(registry.join('IDLE1', player, 'player').ok, true);
+  player.room = registry.get('IDLE1');
+
+  now += 100;
+  assert.equal(registry.prune(), 0);
+  now += 500;
+  assert.equal(registry.prune(), 1);
+  assert.equal(registry.size, 0);
+  assert.equal(player.room, undefined);
+  assert.equal(messages(player, 'error').at(-1).code, 'room-timeout');
 });
 
 test('host se reasigna al irse; room vacía se elimina; generateCode es estable', () => {

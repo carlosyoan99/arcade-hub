@@ -66,7 +66,7 @@ describe.each(batch)('$file sobre la API del motor', ({ game }) => {
     const a = runHeadless({ ...options, ticks: 320, inputsAt: tape });
     const b = runHeadless({ ...options, ticks: 320, inputsAt: tape });
     expect(a.hash).toBe(b.hash);
-    expect(a.hash).toMatch(/^\d+:\d+:/);
+    expect(a.hash).toMatch(/^[0-9a-f]{8}-[0-9a-f]+$/);
   });
 
   it('(b) la dificultad sube con el progreso', () => {

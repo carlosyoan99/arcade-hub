@@ -16,13 +16,17 @@ import {
 } from './protocol.js';
 import { createLockstep, type DesyncReport, type LockstepController } from './lockstep.js';
 
+export type NetSocketEvent = 'message' | 'close' | 'error';
+
 export interface NetSocket {
   send(data: string): void;
   close(): void;
-  addEventListener?(type: 'message', listener: (event: { data: unknown }) => void): void;
-  removeEventListener?(type: 'message', listener: (event: { data: unknown }) => void): void;
-  on?(event: 'message', listener: (data: unknown) => void): void;
-  off?(event: 'message', listener: (data: unknown) => void): void;
+  /** OPEN=1 en el WebSocket del navegador y en `ws`. Opcional para mocks. */
+  readonly readyState?: number;
+  addEventListener?(type: NetSocketEvent, listener: (event: { data?: unknown }) => void): void;
+  removeEventListener?(type: NetSocketEvent, listener: (event: { data?: unknown }) => void): void;
+  on?(event: NetSocketEvent, listener: (...args: unknown[]) => void): void;
+  off?(event: NetSocketEvent, listener: (...args: unknown[]) => void): void;
 }
 
 export type RoomClientState = 'idle' | 'hello' | 'joining' | 'joined' | 'closed';
@@ -54,6 +58,8 @@ export interface RoomClient {
   submitInput(currentTick: number, actions: InputFrame): number | undefined;
   /** Registra y envía el hash local; devuelve un desync si corresponde. */
   recordHash(tick: number, value: string): DesyncReport | undefined;
+  /** Reinicia cinta y hashes conservando el roster (R5/R6). */
+  reset(): void;
   leave(): void;
   close(): void;
 }
@@ -81,15 +87,46 @@ export function createRoomClient(config: RoomClientConfig): RoomClient {
   let lockstep: LockstepController | undefined;
   let detach: (() => void) | undefined;
 
+  /** Igual que eventFanout: un callback defectuoso no debe romper el socket. */
+  const safeCall = <T>(callback: ((value: T) => void) | undefined, value: T): void => {
+    if (callback === undefined) return;
+    try {
+      callback(value);
+    } catch {
+      // Se reporta el error al consumidor; el transporte sigue vivo.
+    }
+  };
+
+  const detachAll = (): void => {
+    detach?.();
+    detach = undefined;
+  };
+
+  const onRemoteClose = (): void => {
+    if (state === 'closed') return;
+    state = 'closed';
+    lockstep?.reset();
+    lockstep = undefined;
+    joined = undefined;
+    detachAll();
+  };
+
   const send = (message: ClientMessage): void => {
-    config.socket.send(encode(message));
+    if (state === 'closed' || state === 'idle') return;
+    if (config.socket.readyState !== undefined && config.socket.readyState !== 1) return;
+    try {
+      config.socket.send(encode(message));
+    } catch {
+      onRemoteClose();
+    }
   };
 
   const reportError = (code: string, message: string): void => {
-    config.onError?.({ v: NET_VERSION, t: 'error', code, message });
+    safeCall(config.onError, { v: NET_VERSION, t: 'error', code, message });
   };
 
   const handleMessage = (raw: unknown): ServerMessage | undefined => {
+    if (state === 'closed') return undefined;
     let message: ServerMessage;
     try {
       message = parseServerMessage(decodePayload(raw));
@@ -122,14 +159,14 @@ export function createRoomClient(config: RoomClientConfig): RoomClient {
           onInput: (tick, actions) => {
             if (config.role !== 'spectator') send({ v: NET_VERSION, t: 'input', tick, actions });
           },
-          onDesync: (report) => config.onDesync?.(report),
+          onDesync: (report) => safeCall(config.onDesync, report),
         });
-        config.onJoined?.(message);
+        safeCall(config.onJoined, message);
         break;
       }
       case 'peer-joined': {
         if (message.player.role === 'player') lockstep?.addPlayer(message.player.id);
-        config.onPeerJoined?.(message.player);
+        safeCall(config.onPeerJoined, message.player);
         if (joined !== undefined) {
           const list = message.player.role === 'player' ? joined.players : joined.spectators;
           const exists = list.some((player) => player.id === message.player.id);
@@ -144,7 +181,7 @@ export function createRoomClient(config: RoomClientConfig): RoomClient {
       }
       case 'peer-left':
         lockstep?.removePlayer(message.id);
-        config.onPeerLeft?.(message.id);
+        safeCall(config.onPeerLeft, message.id);
         if (joined !== undefined) {
           joined = {
             ...joined,
@@ -164,10 +201,11 @@ export function createRoomClient(config: RoomClientConfig): RoomClient {
         }
         break;
       case 'desync':
-        config.onDesync?.({ tick: message.tick, hashes: message.hashes });
+        safeCall(config.onDesync, { tick: message.tick, hashes: message.hashes });
         break;
       case 'error':
-        config.onError?.(message);
+        safeCall(config.onError, message);
+        if (message.code === 'room-closed' || message.code === 'room-timeout') onRemoteClose();
         break;
     }
     return message;
@@ -187,18 +225,18 @@ export function createRoomClient(config: RoomClientConfig): RoomClient {
       return lockstep;
     },
     hello(): void {
-      send({ v: NET_VERSION, t: 'hello', name: config.name });
       state = 'hello';
+      send({ v: NET_VERSION, t: 'hello', name: config.name });
     },
     join(): void {
       if (id === undefined) throw new Error('welcome requerido antes de join');
+      state = 'joining';
       send({
         v: NET_VERSION,
         t: 'join',
         code: config.code.toUpperCase(),
         ...(config.role !== undefined ? { role: config.role } : {}),
       });
-      state = 'joining';
     },
     handleMessage,
     submitInput(currentTick: number, actions: InputFrame): number | undefined {
@@ -213,29 +251,49 @@ export function createRoomClient(config: RoomClientConfig): RoomClient {
       send({ v: NET_VERSION, t: 'hash', tick, value });
       return lockstep.checkHashes(tick);
     },
+    reset(): void {
+      lockstep?.reset();
+    },
     leave(): void {
       send({ v: NET_VERSION, t: 'left' });
       api.close();
     },
     close(): void {
-      state = 'closed';
-      detach?.();
-      detach = undefined;
+      if (state === 'closed') return;
+      onRemoteClose();
       config.socket.close();
     },
   };
 
   const onRawMessage = (raw: unknown): void => {
+    if (state === 'closed') return;
     handleMessage(raw);
   };
+  const removers: Array<() => void> = [];
   if (config.socket.addEventListener !== undefined) {
-    const listener = (event: { data: unknown }): void => onRawMessage(event.data);
-    config.socket.addEventListener('message', listener);
-    detach = () => config.socket.removeEventListener?.('message', listener);
+    const messageListener = (event: { data?: unknown }): void => onRawMessage(event.data);
+    const closeListener = (): void => onRemoteClose();
+    config.socket.addEventListener('message', messageListener);
+    config.socket.addEventListener('close', closeListener);
+    config.socket.addEventListener('error', closeListener);
+    removers.push(
+      () => config.socket.removeEventListener?.('message', messageListener),
+      () => config.socket.removeEventListener?.('close', closeListener),
+      () => config.socket.removeEventListener?.('error', closeListener),
+    );
   } else if (config.socket.on !== undefined) {
     config.socket.on('message', onRawMessage);
-    detach = () => config.socket.off?.('message', onRawMessage);
+    config.socket.on('close', onRemoteClose);
+    config.socket.on('error', onRemoteClose);
+    removers.push(
+      () => config.socket.off?.('message', onRawMessage),
+      () => config.socket.off?.('close', onRemoteClose),
+      () => config.socket.off?.('error', onRemoteClose),
+    );
   }
+  detach = () => {
+    for (const remove of removers) remove();
+  };
 
   return api;
 }

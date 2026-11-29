@@ -43,7 +43,7 @@ Si encuentras **código duplicado**, una funcionalidad del motor ya implementada
 
 ## Tests
 
-- `engine/test/determinism.test.ts` incluye el hash golden (`600:3336926330:e22d095e-20`). Cambiarlo sin explicación rompe el determinismo.
+- `engine/test/determinism.test.ts` incluye el hash golden (`2e062b88-168`). Cambiarlo sin explicación rompe el determinismo.
 - Todo juego nuevo debe tener test de determinismo, de subida de dificultad, de `observe()` finito y de evento de juice.
 - `npm test -w @arcade/engine` debe estar en verde antes de integrar.
 
@@ -51,6 +51,6 @@ Si encuentras **código duplicado**, una funcionalidad del motor ya implementada
 
 - El HUB se publica con `npm run build:hub`: genera `index.html` y `assets/` en la raíz sin iframes, conservando canonical, robots, sitemap, favicon, Open Graph/Twitter y JSON-LD. Sirve la raíz con cualquier servidor estático.
 - Para deshacer la retirada del legacy: `git revert <hash-del-commit>` (o `git revert HEAD` si es el último). El procedimiento y los riesgos están en `docs/plan-retirada-legacy.md`.
-- Hash golden vigente: `600:3336926330:e22d095e-20`; se comprueba en `engine/test/determinism.test.ts`.
+- Hash golden vigente: `2e062b88-168`; se comprueba en `engine/test/determinism.test.ts`.
 - Bugs B1-B8 y decisiones del Hub anterior: `docs/Arcade Hub — investigación completa.md` (registro histórico; ya no hay código legacy que corregir).
 - El motor usa `store/` versionado con validación para la persistencia.

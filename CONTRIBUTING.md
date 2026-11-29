@@ -37,4 +37,4 @@ No lo copies en el juego. Reporta cuál es, dónde aparece y qué servicio del m
 
 ## Histórico y rollback
 
-El Hub anterior ya no existe en el repo: B1-B8 y las reglas originales quedan como registro histórico en `docs/Arcade Hub — investigación completa.md`, y sus correcciones están en los juegos migrados de `engine/src/games/`. El hash golden vigente es `600:3336926330:e22d095e-20`. Si hace falta recuperar el legacy, `git revert <hash-del-commit>`; ver `docs/plan-retirada-legacy.md`.
+El Hub anterior ya no existe en el repo: B1-B8 y las reglas originales quedan como registro histórico en `docs/Arcade Hub — investigación completa.md`, y sus correcciones están en los juegos migrados de `engine/src/games/`. El hash golden vigente es `2e062b88-168`. Si hace falta recuperar el legacy, `git revert <hash-del-commit>`; ver `docs/plan-retirada-legacy.md`.

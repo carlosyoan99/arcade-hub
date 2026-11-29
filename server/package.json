@@ -10,6 +10,7 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "@arcade/protocol": "^1.0.0",
     "ws": "^8.21.3"
   }
 }

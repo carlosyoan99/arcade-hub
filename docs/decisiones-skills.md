@@ -37,4 +37,4 @@ Durante el análisis aparecieron temporalmente tres carpetas más (`typescript-a
 
 ## Restricción transversal
 
-La regla 6 (`AGENTS.md`: sin dependencias de runtime nuevas) es el filtro más importante. Cualquier skill que proponga frameworks, Zod o animación pesada se descarta o se recorta a sus ideas engine-neutral. Ninguna skill puede alterar el orden de consumo del RNG ni el hash golden `600:3336926330:e22d095e-20`.
+La regla 6 (`AGENTS.md`: sin dependencias de runtime nuevas) es el filtro más importante. Cualquier skill que proponga frameworks, Zod o animación pesada se descarta o se recorta a sus ideas engine-neutral. Ninguna skill puede alterar el orden de consumo del RNG ni el hash golden `2e062b88-168`.

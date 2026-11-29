@@ -111,7 +111,7 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 | `npm run typecheck` | limpio |
 | `npm run build` / `npm run build:hub` | OK |
 | `npm run test:e2e` (Firefox) | **18/18**, incluye 32 capturas, 3 temas, fullscreen, letterbox, semilla y relay 600 ticks |
-| Golden hash | `600:3336926330:e22d095e-20` intacto |
+| Golden hash | `2e062b88-168` intacto |
 
 **Regresiones del usuario cerradas:** ajuste a pantalla y pantalla completa (`2a4e303`), capturas de los 32 juegos (`4b91c49`, `2a4e303`), temas claro/oscuro/retro (`2a4e303`), bindings que hacían inalcanzables acciones básicas — hard drop, hold, turbo, armas, diagonales, cartas — (`2a4e303`), y pérdidas de mecánicas por juego (`916aa55`, `ef9e2a0`, `bde70e8`, `74b1da8`, `4b15b79`).
 

@@ -35,12 +35,12 @@ test('la búsqueda filtra la vitrina y lo anuncia por aria-live', async ({ page,
 
   await expect(page.locator('#grid > li')).toHaveCount(1);
   await expect(page.locator('#grid a.card')).toHaveAttribute('href', '#game/pong');
-  await expect(page.locator('#count')).toHaveText('1 títulos');
+  await expect(page.locator('#count')).toHaveText('1 título');
   await expect(page.locator('#empty')).toBeHidden();
 
   const results = page.locator('#results');
   await expect(results).toHaveAttribute('aria-live', 'polite');
-  await expect(results).toContainText('1 juego encontrados');
+  await expect(results).toContainText('1 juego encontrado');
 
   await search.fill('zzz-no-existe');
   await expect(page.locator('#grid > li')).toHaveCount(0);
@@ -147,7 +147,7 @@ const VIEWPORTS = [
 ];
 
 for (const viewport of VIEWPORTS) {
-  test(`letterbox responsive ${viewport.width}×${viewport.height} sin scroll ni recorte`, async ({
+  test(`letterbox responsive ${viewport.width}×${viewport.height} sin recorte (scroll vertical permitido en móvil)`, async ({
     page,
     consoleErrors,
   }) => {
@@ -159,7 +159,9 @@ for (const viewport of VIEWPORTS) {
       const rect = canvas.getBoundingClientRect();
       return {
         scrollWidth: document.documentElement.scrollWidth,
+        scrollHeight: document.documentElement.scrollHeight,
         innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
         rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
         worldWidth: Number(canvas.dataset.worldWidth),
         worldHeight: Number(canvas.dataset.worldHeight),
@@ -168,6 +170,14 @@ for (const viewport of VIEWPORTS) {
     });
 
     expect(metrics.scrollWidth).toBeLessThanOrEqual(viewport.width + 1);
+    if (viewport.width > 700) {
+      expect(metrics.scrollHeight, 'sin scroll vertical en escritorio').toBeLessThanOrEqual(
+        metrics.innerHeight + 1,
+      );
+    } else {
+      // En móvil se permite scroll, pero el canvas queda acotado al 52 % del alto.
+      expect(metrics.rect.height).toBeLessThanOrEqual(viewport.height * 0.55);
+    }
     expect(metrics.rect.x).toBeGreaterThanOrEqual(-1);
     expect(metrics.rect.width).toBeLessThanOrEqual(viewport.width + 1);
     expect(metrics.worldWidth).toBe(960); // Pong declara 960×600, no el mundo compartido
@@ -518,6 +528,174 @@ test('cada sesión sin semilla estrena semilla y hash distintos', async ({
   } finally {
     await context.close();
   }
+
+  expect(consoleErrors).toEqual([]);
+});
+
+test('P1-1: Flappy y Pole Position caben a 1280×800 sin scroll vertical ni deformación', async ({
+  page,
+  consoleErrors,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const [id, width, height] of [
+    ['flappy', 480, 640],
+    ['pole-position', 480, 640],
+  ]) {
+    await page.goto(`/#game/${id}?seed=99`);
+    await expect(page.locator('#stage')).toBeVisible();
+
+    const metrics = await page.locator('#screen').evaluate((canvas) => {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        scrollHeight: document.documentElement.scrollHeight,
+        innerHeight: window.innerHeight,
+        rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, bottom: rect.bottom },
+        hintBottom: document.querySelector('#hint').getBoundingClientRect().bottom,
+        worldWidth: Number(canvas.dataset.worldWidth),
+        worldHeight: Number(canvas.dataset.worldHeight),
+        box: JSON.parse(canvas.dataset.letterbox ?? '{}'),
+        objectFit: getComputedStyle(canvas).objectFit,
+      };
+    });
+
+    expect(metrics.scrollHeight, `${id}: scroll vertical`).toBeLessThanOrEqual(
+      metrics.innerHeight + 1,
+    );
+    expect(metrics.rect.bottom, `${id}: canvas bajo el pliegue`).toBeLessThanOrEqual(
+      metrics.innerHeight + 1,
+    );
+    expect(metrics.hintBottom, `${id}: controles bajo el pliegue`).toBeLessThanOrEqual(
+      metrics.innerHeight + 1,
+    );
+    expect(metrics.worldWidth, `${id}: mundo`).toBe(width);
+    expect(metrics.worldHeight, `${id}: mundo`).toBe(height);
+    expect(metrics.rect.width / metrics.rect.height, `${id}: lienzo sin deformar`).toBeCloseTo(
+      width / height,
+      2,
+    );
+    expect(metrics.box.width / metrics.box.height, `${id}: letterbox`).toBeCloseTo(
+      width / height,
+      3,
+    );
+    expect(metrics.objectFit, `${id}: contención`).toBe('contain');
+  }
+
+  // En móvil se admite scroll vertical controlado, pero el mundo sigue sin
+  // deformarse y el canvas no crece más allá del 52 % del alto del viewport.
+  await page.setViewportSize({ width: 360, height: 640 });
+  for (const [id, width, height] of [
+    ['flappy', 480, 640],
+    ['pole-position', 480, 640],
+  ]) {
+    await page.goto(`/#game/${id}?seed=99`);
+    await expect(page.locator('#stage')).toBeVisible();
+    const metrics = await page.locator('#screen').evaluate((canvas) => {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+        rect: { width: rect.width, height: rect.height },
+        worldWidth: Number(canvas.dataset.worldWidth),
+        worldHeight: Number(canvas.dataset.worldHeight),
+      };
+    });
+    expect(metrics.scrollWidth, `${id}: scroll horizontal en móvil`).toBeLessThanOrEqual(
+      metrics.innerWidth + 1,
+    );
+    expect(metrics.rect.height, `${id}: canvas móvil acotado`).toBeLessThanOrEqual(640 * 0.52 + 1);
+    expect(metrics.rect.width / metrics.rect.height, `${id}: móvil sin deformar`).toBeCloseTo(
+      width / height,
+      2,
+    );
+    expect(metrics.worldWidth, `${id}: mundo móvil`).toBe(width);
+    expect(metrics.worldHeight, `${id}: mundo móvil`).toBe(height);
+  }
+
+  expect(consoleErrors).toEqual([]);
+});
+
+const TOUCH_GAMES = [
+  ['frogger', ['up', 'left', 'down', 'right']],
+  ['pac-man', ['up', 'left', 'down', 'right']],
+  ['out-run', ['left', 'right', 'accel', 'brake', 'turbo']],
+  ['pole-position', ['left', 'right', 'accel', 'brake', 'turbo']],
+  ['defender', ['fire', 'bomb', 'hyperspace', 'nuclear']],
+  ['double-dragon', ['punch', 'kick', 'combo']],
+  ['moon-patrol', ['jump', 'fireUp']],
+  ['missile-command', ['aimLeft', 'aimRight', 'aimUp', 'aimDown', 'fire']],
+  [
+    'neon-nexus',
+    [
+      'card1', 'card2', 'card3', 'upgradeAtk', 'upgradeHp', 'upgradeSpd', 'shop',
+      'buyMaxHp', 'buyAtkBonus', 'buyStartShield', 'buyRegenBonus', 'closeShop',
+    ],
+  ],
+];
+
+test('P1-2/P1-3: los 9 juegos tienen botones táctiles visibles que producen acciones', async ({
+  page,
+  consoleErrors,
+}) => {
+  // Nueve juegos × todas sus acciones: con los workers en paralelo el recorrido
+  // completo supera el minuto por defecto cuando el relay está muy cargado.
+  test.setTimeout(120_000);
+  const actions = page.getByTestId('actions');
+  for (const [id, expected] of TOUCH_GAMES) {
+    await page.goto(`/#game/${id}?seed=99`);
+    await expect(page.locator('#stage')).toBeVisible();
+    const buttons = page.locator('#touch-actions button');
+    await expect(buttons).toHaveCount(expected.length);
+
+    for (const action of expected) {
+      const button = page.locator(`#touch-actions button[data-action="${action}"]`);
+      await expect(button, `${id}: ${action} visible`).toBeVisible();
+      expect(await button.getAttribute('aria-label'), `${id}: ${action} aria-label`).toMatch(
+        /^Acción .+/,
+      );
+      const box = await button.boundingBox();
+      expect(box?.width, `${id}: ${action} ancho`).toBeGreaterThanOrEqual(24);
+      expect(box?.height, `${id}: ${action} alto`).toBeGreaterThanOrEqual(24);
+
+      await button.hover();
+      await page.mouse.down();
+      await expect.poll(() => actions.textContent(), `${id}: ${action} no llegó`).toContain(action);
+      await page.mouse.up();
+    }
+
+    // El foco por teclado sigue siendo visible en la barra táctil.
+    const first = buttons.first();
+    await first.focus();
+    await page.keyboard.press('ArrowRight');
+    expect(await first.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid');
+  }
+
+  expect(consoleErrors).toEqual([]);
+});
+
+test('P2-2: abrir un juego no genera miniaturas y reentrar reutiliza las cacheadas', async ({
+  page,
+  consoleErrors,
+}) => {
+  await page.goto('/#game/flappy?seed=99');
+  await expect(page.locator('#stage')).toBeVisible();
+  await expect(page.locator('#grid img.card__thumb')).toHaveCount(0);
+
+  await page.locator('#back').click();
+  await expect(page.locator('#shelf')).toBeVisible();
+  const images = page.locator('#grid img.card__thumb');
+  await expect(images).toHaveCount(32);
+  const before = await images.evaluateAll((elements) => elements.map((element) => element.src));
+  expect(new Set(before).size).toBe(32);
+
+  // Navegación por hash (sin recarga): la caché del dataURL sobrevive.
+  await page.evaluate(() => {
+    location.hash = '#game/pong?seed=99';
+  });
+  await expect(page.locator('#stage')).toBeVisible();
+  await page.locator('#back').click();
+  await expect(images).toHaveCount(32);
+  const after = await images.evaluateAll((elements) => elements.map((element) => element.src));
+  expect(after).toEqual(before);
 
   expect(consoleErrors).toEqual([]);
 });

@@ -33,7 +33,7 @@ npm run build
 npm run build:hub
 ```
 
-Si un cambio altera el hash golden (`600:3336926330:e22d095e-20`), hay una razón (cambio de física o de RNG) y debe actualizarse el test a conciencia.
+Si un cambio altera el hash golden (`2e062b88-168`), hay una razón (cambio de física o de RNG) y debe actualizarse el test a conciencia.
 
 ## Retirada del legacy
 

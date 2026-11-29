@@ -4,10 +4,17 @@ import type { RNG } from '../core/rng.js';
  * Selector de patrones con bolsa (bag) y veto de repetición. La variedad es
  * sembrada: misma semilla ⇒ misma secuencia; nunca depende de Math.random.
  */
+export interface PatternPickerSnapshot {
+  readonly bag: readonly string[];
+  readonly recent: readonly string[];
+  /** Estado del RNG derivado: sin él el replay elige otra secuencia. */
+  readonly rng: number;
+}
+
 export interface PatternPicker {
   next(): string | null;
-  snapshot(): { bag: readonly string[]; recent: readonly string[] };
-  restore(state: { bag: readonly string[]; recent: readonly string[] }): void;
+  snapshot(): PatternPickerSnapshot;
+  restore(state: PatternPickerSnapshot): void;
 }
 
 export function createPatternPicker(
@@ -43,12 +50,13 @@ export function createPatternPicker(
       }
       return pattern;
     },
-    snapshot(): { bag: readonly string[]; recent: readonly string[] } {
-      return { bag: [...bag], recent: [...recent] };
+    snapshot(): PatternPickerSnapshot {
+      return { bag: [...bag], recent: [...recent], rng: rng.snapshot() };
     },
-    restore(state: { bag: readonly string[]; recent: readonly string[] }): void {
+    restore(state: PatternPickerSnapshot): void {
       bag = [...state.bag];
       recent = [...state.recent];
+      rng.restore(state.rng);
     },
   };
 }

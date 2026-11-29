@@ -26,7 +26,7 @@ npm run check               # toda la verificación
 
 ### Rollback
 
-Si la retirada del legacy se ha de deshacer, `git revert <hash-del-commit>` (o `git revert HEAD` si es el último commit) restaura el Hub anterior sin tocar `engine/` ni `server/`. El hash golden vigente es `600:3336926330:e22d095e-20`; no cambiarlo sin una razón de física/RNG documentada.
+Si la retirada del legacy se ha de deshacer, `git revert <hash-del-commit>` (o `git revert HEAD` si es el último commit) restaura el Hub anterior sin tocar `engine/` ni `server/`. El hash golden vigente es `2e062b88-168`; no cambiarlo sin una razón de física/RNG documentada.
 
 ## Principios del motor
 
@@ -85,7 +85,7 @@ export const miJuego = defineGame<MiEstado>({
 ## Estado de migración
 
 - ✅ Catálogo completo: los 32 juegos migrados e integrados en `engine/src/games/index.ts` (`GAME_IDS`).
-- ✅ 334 tests en verde, `tsc` limpio, build de librería y del HUB OK. Golden hash `600:3336926330:e22d095e-20`.
+- ✅ 334 tests en verde, `tsc` limpio, build de librería y del HUB OK. Golden hash `2e062b88-168`.
 - ✅ HUB nuevo sin iframes publicado en la raíz; legacy retirado (ver `docs/plan-retirada-legacy.md`).
 - ⏳ Pendientes: F5 online y F6 pulido (ver `TODO.md`).
 

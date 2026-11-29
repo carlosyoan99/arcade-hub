@@ -284,7 +284,11 @@ export interface TouchAction {
   readonly label: string;
 }
 
-/** Botones en pantalla cuando un tap simple no basta para llegar a todas las acciones. */
+/**
+ * Botones en pantalla cuando un tap simple no basta para llegar a todas las
+ * acciones. La lista se filtra siempre por `game.actions`: nunca se ofrece una
+ * acción que el juego no haya registrado.
+ */
 export function touchActionsFor(game: GameDefinition<object>): readonly TouchAction[] {
   const extra: Readonly<Record<string, readonly TouchAction[]>> = {
     'cell-swarm': [
@@ -297,6 +301,72 @@ export function touchActionsFor(game: GameDefinition<object>): readonly TouchAct
       { action: 'upRight', label: '↗' },
       { action: 'downLeft', label: '↙' },
       { action: 'downRight', label: '↘' },
+    ],
+    // Juegos sin acción canónica de tap: D-pad completo (y turbo en los
+    // pseudóromos) para que un dispositivo táctil puro pueda jugarlos.
+    frogger: [
+      { action: 'up', label: '↑' },
+      { action: 'left', label: '←' },
+      { action: 'down', label: '↓' },
+      { action: 'right', label: '→' },
+    ],
+    'pac-man': [
+      { action: 'up', label: '↑' },
+      { action: 'left', label: '←' },
+      { action: 'down', label: '↓' },
+      { action: 'right', label: '→' },
+    ],
+    'out-run': [
+      { action: 'left', label: '←' },
+      { action: 'right', label: '→' },
+      { action: 'accel', label: 'Acelerar' },
+      { action: 'brake', label: 'Frenar' },
+      { action: 'turbo', label: 'Turbo' },
+    ],
+    'pole-position': [
+      { action: 'left', label: '←' },
+      { action: 'right', label: '→' },
+      { action: 'accel', label: 'Acelerar' },
+      { action: 'brake', label: 'Frenar' },
+      { action: 'turbo', label: 'Turbo' },
+    ],
+    // Acciones secundarias: el tap del canvas cubre la primaria (`fire`,
+    // `punch`, `jump`) y esta barra cubre el resto del repertorio.
+    defender: [
+      { action: 'fire', label: 'Disparar' },
+      { action: 'bomb', label: 'Bomba' },
+      { action: 'hyperspace', label: 'Hiperespacio' },
+      { action: 'nuclear', label: 'Nuclear' },
+    ],
+    'double-dragon': [
+      { action: 'punch', label: 'Puñetazo' },
+      { action: 'kick', label: 'Patada' },
+      { action: 'combo', label: 'Combinación' },
+    ],
+    'moon-patrol': [
+      { action: 'jump', label: 'Saltar' },
+      { action: 'fireUp', label: 'Disparo ↑' },
+    ],
+    'missile-command': [
+      { action: 'aimLeft', label: '← Mirilla' },
+      { action: 'aimRight', label: 'Mirilla →' },
+      { action: 'aimUp', label: '↑ Mirilla' },
+      { action: 'aimDown', label: 'Mirilla ↓' },
+      { action: 'fire', label: 'Disparar' },
+    ],
+    'neon-nexus': [
+      { action: 'card1', label: 'Carta 1' },
+      { action: 'card2', label: 'Carta 2' },
+      { action: 'card3', label: 'Carta 3' },
+      { action: 'upgradeAtk', label: 'Mejorar ataque' },
+      { action: 'upgradeHp', label: 'Mejorar vida' },
+      { action: 'upgradeSpd', label: 'Mejorar velocidad' },
+      { action: 'shop', label: 'Tienda' },
+      { action: 'buyMaxHp', label: 'Comprar vida' },
+      { action: 'buyAtkBonus', label: 'Comprar ataque' },
+      { action: 'buyStartShield', label: 'Comprar escudo' },
+      { action: 'buyRegenBonus', label: 'Comprar regen' },
+      { action: 'closeShop', label: 'Cerrar tienda' },
     ],
   };
   return (extra[game.id] ?? []).filter((entry) => game.actions.includes(entry.action));

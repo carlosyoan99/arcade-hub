@@ -6,31 +6,72 @@ import type {
   PlayerInfo,
   ServerMessage,
 } from '../src/net/protocol.js';
-import { createRoomClient, type NetSocket, type RoomClient } from '../src/net/room-client.js';
+import {
+  createRoomClient,
+  type NetSocket,
+  type NetSocketEvent,
+  type RoomClient,
+} from '../src/net/room-client.js';
 import type { DesyncReport } from '../src/net/lockstep.js';
 
 class MockSocket implements NetSocket {
   readonly sent: string[] = [];
   closed = false;
-  private listener: ((event: { data: unknown }) => void) | undefined;
+  readyState = 1;
+  private readonly listeners = new Map<NetSocketEvent, Set<(event: { data?: unknown }) => void>>();
 
   send(data: string): void {
+    if (this.closed || this.readyState !== 1) throw new Error('socket cerrado');
     this.sent.push(data);
   }
   close(): void {
     this.closed = true;
+    this.readyState = 3;
   }
-  addEventListener(_type: 'message', listener: (event: { data: unknown }) => void): void {
-    this.listener = listener;
+  addEventListener(type: NetSocketEvent, listener: (event: { data?: unknown }) => void): void {
+    const set = this.listeners.get(type) ?? new Set();
+    set.add(listener);
+    this.listeners.set(type, set);
   }
-  removeEventListener(): void {
-    this.listener = undefined;
+  removeEventListener(type: NetSocketEvent, listener: (event: { data?: unknown }) => void): void {
+    this.listeners.get(type)?.delete(listener);
+  }
+  emit(type: NetSocketEvent, data?: unknown): void {
+    for (const listener of this.listeners.get(type) ?? []) listener({ data });
   }
   deliver(message: ServerMessage): void {
-    this.listener?.({ data: message });
+    this.emit('message', message);
   }
   messages(): Record<string, unknown>[] {
     return this.sent.map((text) => JSON.parse(text) as Record<string, unknown>);
+  }
+}
+
+/** Socket estilo Node (`on`/`off`) para cubrir la otra rama de registro. */
+class NodeLikeSocket implements NetSocket {
+  readonly sent: string[] = [];
+  closed = false;
+  readyState = 1;
+  private readonly listeners = new Map<NetSocketEvent, Set<(...args: unknown[]) => void>>();
+
+  send(data: string): void {
+    if (this.closed || this.readyState !== 1) throw new Error('socket cerrado');
+    this.sent.push(data);
+  }
+  close(): void {
+    this.closed = true;
+    this.readyState = 3;
+  }
+  on(event: NetSocketEvent, listener: (...args: unknown[]) => void): void {
+    const set = this.listeners.get(event) ?? new Set();
+    set.add(listener);
+    this.listeners.set(event, set);
+  }
+  off(event: NetSocketEvent, listener: (...args: unknown[]) => void): void {
+    this.listeners.get(event)?.delete(listener);
+  }
+  emit(event: NetSocketEvent, data?: unknown): void {
+    for (const listener of this.listeners.get(event) ?? []) listener(data);
   }
 }
 
@@ -163,5 +204,87 @@ describe('net/room-client — sala con 2 jugadores y espectador', () => {
     expect(a.socket.messages().at(-1)).toEqual({ v: 1, t: 'left' });
     expect(a.socket.closed).toBe(true);
     expect(a.client.state).toBe('closed');
+  });
+
+  it('cierre remoto: state closed, listeners desacoplados y sin envíos posteriores', () => {
+    const a = makePeer('p1');
+    connect(a, 'p1');
+    const before = a.socket.sent.length;
+
+    a.socket.emit('close');
+
+    expect(a.client.state).toBe('closed');
+    expect(a.client.lockstep).toBeUndefined();
+    expect(a.client.joined).toBeUndefined();
+    expect(a.client.submitInput(0, ['p1Up'])).toBeUndefined();
+    expect(a.client.recordHash(10, '10:1:aaa')).toBeUndefined();
+    expect(a.socket.sent).toHaveLength(before);
+    // El listener de 'message' ya no está: un frame tardío no reactiva el cliente.
+    a.socket.deliver({ v: 1, t: 'peer-left', id: 'p2' });
+    expect(a.client.handleMessage({ v: 1, t: 'welcome', id: 'p1' })).toBeUndefined();
+    expect(a.client.state).toBe('closed');
+  });
+
+  it('un callback que lanza no rompe el socket ni el enrutado (R2)', () => {
+    const socket = new MockSocket();
+    const boom = (): never => {
+      throw new Error('UI defectuosa');
+    };
+    const client = createRoomClient({
+      socket,
+      name: 'p1',
+      code: 'abcd',
+      onJoined: boom,
+      onPeerJoined: boom,
+      onPeerLeft: boom,
+      onDesync: boom,
+      onError: boom,
+    });
+
+    expect(() => {
+      client.hello();
+      socket.deliver({ v: 1, t: 'welcome', id: 'p1' });
+      socket.deliver(joinedMessage('p1'));
+      socket.deliver({ v: 1, t: 'peer-joined', player: P2 });
+      socket.deliver({ v: 1, t: 'peer-left', id: 'p2' });
+      socket.deliver({ v: 1, t: 'desync', tick: 10, hashes: [{ from: 'p1', value: 'a' }] });
+    }).not.toThrow();
+
+    expect(client.state).toBe('joined');
+    expect(client.submitInput(0, ['p1Up'])).toBe(2);
+    expect(socket.messages().some((message) => message.t === 'input')).toBe(true);
+
+    socket.deliver({ v: 1, t: 'error', code: 'room-closed', message: 'cerrada' });
+    expect(client.state).toBe('closed');
+  });
+
+  it('socket estilo Node: close/error también desacoplan y cierran el cliente', () => {
+    const socket = new NodeLikeSocket();
+    const client = createRoomClient({ socket, name: 'p1', code: 'abcd' });
+    client.hello();
+    socket.emit('message', { v: 1, t: 'welcome', id: 'p1' });
+    socket.emit('message', joinedMessage('p1'));
+    expect(client.state).toBe('joined');
+
+    socket.emit('error', new Error('TCP roto'));
+    expect(client.state).toBe('closed');
+    socket.emit('message', { v: 1, t: 'peer-left', id: 'p2' });
+    expect(client.joined).toBeUndefined();
+  });
+
+  it('reset limpia la cinta conservando el roster (R5/R6)', () => {
+    const a = makePeer('p1');
+    connect(a, 'p1');
+    const lockstep = a.client.lockstep;
+    expect(lockstep?.players()).toEqual(['p1', 'p2']);
+
+    a.client.submitInput(0, ['p1Up']);
+    a.socket.deliver({ v: 1, t: 'input', from: 'p2', tick: 2, actions: [] });
+    expect(lockstep?.hasFrame(2)).toBe(true);
+
+    a.client.reset();
+    expect(lockstep?.hasFrame(2)).toBe(false);
+    expect(lockstep?.players()).toEqual(['p1', 'p2']);
+    expect(a.client.state).toBe('joined');
   });
 });

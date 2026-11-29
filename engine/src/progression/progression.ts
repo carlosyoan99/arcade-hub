@@ -24,6 +24,10 @@ export interface ProgressionState {
   readonly ticks: number;
   readonly patternBag: readonly string[];
   readonly patternRecent: readonly string[];
+  /** Estado del RNG del selector de patrones: imprescindible en replay/red. */
+  readonly rngState: number;
+  /** Ventana DDA: sin ella un restore cambia la dificultad adaptativa. */
+  readonly ddaSamples: readonly number[];
 }
 
 export interface ProgressionService {
@@ -39,8 +43,9 @@ export interface ProgressionService {
 }
 
 export function createProgression(config: ProgressionConfig, rng: RNG): ProgressionService {
+  const pickerRng = rng.fork(0x50524f47);
   const picker: PatternPicker = createPatternPicker(
-    rng.fork(0x50524f47),
+    pickerRng,
     config.patterns ?? [],
     config.avoidRepeat ?? 1,
   );
@@ -57,6 +62,8 @@ export function createProgression(config: ProgressionConfig, rng: RNG): Progress
     ticks: 0,
     patternBag: [],
     patternRecent: [],
+    rngState: pickerRng.snapshot(),
+    ddaSamples: [],
   };
   let samples: number[] = [];
 
@@ -100,11 +107,22 @@ export function createProgression(config: ProgressionConfig, rng: RNG): Progress
     },
     snapshot(): ProgressionState {
       const pattern = picker.snapshot();
-      return { ...state, patternBag: [...pattern.bag], patternRecent: [...pattern.recent] };
+      return {
+        ...state,
+        patternBag: [...pattern.bag],
+        patternRecent: [...pattern.recent],
+        rngState: pattern.rng,
+        ddaSamples: [...samples],
+      };
     },
     restore(restored: ProgressionState): void {
       state = { ...restored };
-      picker.restore({ bag: restored.patternBag, recent: restored.patternRecent });
+      samples = [...(restored.ddaSamples ?? [])];
+      picker.restore({
+        bag: restored.patternBag,
+        recent: restored.patternRecent,
+        rng: restored.rngState ?? pickerRng.snapshot(),
+      });
     },
   };
 }

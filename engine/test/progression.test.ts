@@ -66,6 +66,36 @@ describe('dificultad y variedad progresivas', () => {
     expect(simulation.services.get<ProgressionService>(PROGRESSION_SERVICE).state.ticks).toBe(5);
   });
 
+  it('snapshot/restore conserva el RNG de patrones y la ventana DDA', () => {
+    const options: ProgressionConfig = {
+      id: 'restore-test',
+      levels: [{ speed: 1 }, { speed: 1.2 }, { speed: 1.4 }],
+      pointsPerLevel: 4,
+      dda: { enabled: true, window: 6, maxAdjust: 0.1 },
+      patterns: ['a', 'b', 'c', 'd'],
+      avoidRepeat: 2,
+    };
+    const a = createProgression(options, createRNG(31));
+    const b = createProgression(options, createRNG(31));
+
+    for (let i = 0; i < 7; i++) {
+      a.update(i);
+      a.observe(i / 7);
+      a.nextPattern();
+    }
+    b.restore(a.snapshot());
+
+    for (let i = 7; i < 25; i++) {
+      a.update(i);
+      a.observe((i % 5) / 5);
+      a.nextPattern();
+      b.update(i);
+      b.observe((i % 5) / 5);
+      b.nextPattern();
+    }
+    expect(b.snapshot()).toEqual(a.snapshot());
+  });
+
   it('Pong acelera la bola al subir de nivel', () => {
     const game = createGameSimulation(pongGame, { seed: 5 });
     game.tick([]);

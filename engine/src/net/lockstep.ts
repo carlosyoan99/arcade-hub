@@ -27,6 +27,8 @@ export interface LockstepController {
   readonly delay: 2 | 3;
   readonly hashInterval: number;
   readonly localId: string;
+  /** Número de ticks de hashes retenidos (debe permanecer acotado). */
+  readonly hashTicks: number;
   players(): readonly string[];
   addPlayer(id: string, fromTick?: number): void;
   removePlayer(id: string): void;
@@ -74,10 +76,20 @@ export function createLockstep(config: LockstepConfig): LockstepController {
   const activeAt = (tick: number): string[] =>
     [...ids].filter((id) => (joinedAt.get(id) ?? 0) <= tick).sort();
 
+  /** R4: ventana deslizante, también cuando todos los hashes coinciden. */
+  const prune = (tick: number): void => {
+    const oldest = tick - 2 * hashInterval;
+    for (const oldTick of hashes.keys()) if (oldTick < oldest) hashes.delete(oldTick);
+    for (const oldTick of reported) if (oldTick < oldest) reported.delete(oldTick);
+  };
+
   return {
     delay,
     hashInterval,
     localId: config.localId,
+    get hashTicks(): number {
+      return hashes.size;
+    },
     players(): readonly string[] {
       return [...ids].sort();
     },
@@ -135,6 +147,7 @@ export function createLockstep(config: LockstepConfig): LockstepController {
     recordHash(from: string, tick: number, value: string): void {
       requireTick(tick);
       if (!ids.has(from)) return;
+      prune(tick);
       let byPlayer = hashes.get(tick);
       if (byPlayer === undefined) {
         byPlayer = new Map();
@@ -144,6 +157,7 @@ export function createLockstep(config: LockstepConfig): LockstepController {
     },
     checkHashes(tick: number): DesyncReport | undefined {
       requireTick(tick);
+      prune(tick);
       if (tick <= 0 || tick % hashInterval !== 0 || reported.has(tick)) return undefined;
       const byPlayer = hashes.get(tick);
       if (byPlayer === undefined) return undefined;
@@ -154,12 +168,6 @@ export function createLockstep(config: LockstepConfig): LockstepController {
 
       const report: DesyncReport = { tick, hashes: entries };
       reported.add(tick);
-      for (const oldTick of hashes.keys()) {
-        if (oldTick < tick - 2 * hashInterval) hashes.delete(oldTick);
-      }
-      for (const oldTick of reported) {
-        if (oldTick < tick - 2 * hashInterval) reported.delete(oldTick);
-      }
       config.onDesync?.(report);
       return report;
     },

@@ -19,7 +19,7 @@ describe('determinismo', () => {
 
   it('coincide con el hash golden de referencia', () => {
     const options = gameSimulationOptions(demoGame, { seed: 12345 });
-    expect(runHeadless({ ...options, ticks: 600 }).hash).toBe('600:3336926330:e22d095e-20');
+    expect(runHeadless({ ...options, ticks: 600 }).hash).toBe('2e062b88-168');
   });
 
   it('semillas distintas producen hashes distintos', () => {

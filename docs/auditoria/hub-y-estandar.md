@@ -1,7 +1,7 @@
 # Auditoría — HUB y estándar obligatorio por juego
 
-> 27-nov-2026 · **Análisis de solo lectura.** No se modificó código, tests ni configuración.
-> Este documento define el estándar que debe cumplir **cada juego** y el **HUB** antes de promocionar `rc`/`1.0.0`.
+> 27-nov-2026 · **Documento histórico de solo lectura.** Describe el estado *antes* de las correcciones.
+> **Estado actual (28-nov-2026, `0.3.0-beta.0`):** los P0-01…P0-10 de la sección 4 están **cerrados** —letterbox con viewport por juego, fullscreen, 32 capturas reales generadas por el motor (dataURL en vitrina, no `assets/thumbs/`), 3 temas, reinicio, semilla por sesión, CSP/forced-colors y objetivos AA— con evidencia en `docs/informe-caracteristicas-juegos.md` §7 y en `e2e/hub.spec.js` (20/20). Las secciones 4-5 se conservan como registro del diagnóstico original; **no las leas como pendientes**. El estándar vigente está en `docs/estandar-juego-y-hub.md`.
 
 ## Alcance, método y convenciones
 
@@ -31,7 +31,7 @@ Aplicable a los **32** juegos de `engine/src/games/index.ts`. La columna «Estad
 | 7 | **Dificultad progresiva** | `progression` declarativo con ≥3 niveles, `pointsPerLevel`, `hazard`/`patterns` y DDA acotado; ninguna curva escrita dentro de `step()`. | Unit: `engine/test/progression.test.ts`, `engine/test/catalog.test.ts`, test por juego de subida de nivel; `engine/test/import-graph.test.ts`. | **OK en motor** (`engine/src/progression/curve.ts:17-36`; selector Fácil/Normal/Difícil en `engine/demo/main.ts:195-196,331-333`). **[NO VERIFICADO]** cobertura de los 32 juegos con ≥3 niveles. |
 | 8 | **Semilla compartible** | La semilla se muestra, se copia y viaja en la URL; al abrir `#game/<id>?seed=<n>` se reproduce el mismo hash y la misma cinta. | Unit: `engine/test/determinism.test.ts`, `tools/replay.ts`. E2E: dos contextos con la misma URL → mismo `hash()` a los N ticks. | **Regresión.** `const SEED = 12345` embebido (`engine/demo/main.ts:38`) y `parseRoute` sólo acepta `#game/<id>` (`engine/src/ui/hub-model.ts:74-88`). No hay UI de semilla ni parámetro de URL. |
 | 9 | **Accesibilidad WCAG 2.2 AA** | Foco visible, skip link, `aria-live`, contraste 4.5:1 (3:1 UI), objetivos ≥24×24 px, `forced-colors`, sin depender sólo de color/audio, `prefers-reduced-motion`. | E2E: axe/Lighthouse en `e2e/hub.spec.js` (gate actualmente ausente); revisión de tokens con los criterios de `.agents/skills/accessibility/SKILL.md:90-116,220-242,265-279`. | **Parcial.** Foco y reduced motion OK (`engine/demo/hub.css:50-52,217-223`, `e2e/hub.spec.js:86-112`), `aria-live` en `index.html:125-126`. Sin `forced-colors` (legacy `a8a8093^:asset/hub.css:694-708`), sin axe automatizado **[NO VERIFICADO el contraste de los tokens actuales]**. |
-| 10 | **Determinismo e integridad** | Mismo seed + misma cinta ⇒ mismo hash; `step()` sin `Math.random`, `Date.now`, DOM, render ni audio; `snapshot()`/`restore()` conservan todo el estado. | `engine/test/determinism.test.ts` (golden `600:3336926330:e22d095e-20`), `engine/test/import-graph.test.ts`, `npm run headless -w @arcade/engine -- --ticks 600 --seed 12345`. | **OK en motor** (`engine/src/core/simulation.ts:81-83,158-177`). **[NO VERIFICADO]** en esta sesión: no ejecuté la suite. |
+| 10 | **Determinismo e integridad** | Mismo seed + misma cinta ⇒ mismo hash; `step()` sin `Math.random`, `Date.now`, DOM, render ni audio; `snapshot()`/`restore()` conservan todo el estado. | `engine/test/determinism.test.ts` (golden `2e062b88-168`), `engine/test/import-graph.test.ts`, `npm run headless -w @arcade/engine -- --ticks 600 --seed 12345`. | **OK en motor** (`engine/src/core/simulation.ts:81-83,158-177`). **[NO VERIFICADO]** en esta sesión: no ejecuté la suite. |
 
 ### Observaciones transversales del checklist
 
