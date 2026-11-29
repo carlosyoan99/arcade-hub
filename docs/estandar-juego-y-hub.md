@@ -5,7 +5,7 @@
 
 ## 1. Decisiones de proceso
 
-1. La versión se mantiene en **`0.2.0-beta.0`**. No hay `rc` hasta cerrar las regresiones de presentación y características.
+1. La versión se mantiene en **`0.3.0-beta.0`** (ciclo de auditoría). No hay `rc` hasta cerrar los hallazgos de esta beta.
 2. El **motor coordina todo**: ajuste a pantalla, fullscreen, capturas, temas, juice, pausa, guardado, IA y red son servicios/plugins del motor o de la UI del motor. Los juegos solo declaran reglas, estado, curva de dificultad, eventos y dibujo.
 3. Toda comprobación debe tener evidencia: test automatizado, E2E o captura. Un "parece que funciona" no cuenta.
 

@@ -1,6 +1,6 @@
 # Informe — características a implementar (juegos y HUB)
 
-> 27-nov-2026 · **Plan previo a cualquier cambio de código.** La versión se mantiene en `0.2.0-beta.0`.
+> 27-nov-2026 · Actualizado 28-nov-2026 · **Plan previo a cualquier cambio de código.** El ciclo actual es `0.3.0-beta.0` (auditoría final antes de `rc`).
 > Fuentes: código legacy en git (`a8a8093^:games/<id>/script.js`), `docs/Arcade Hub — investigación completa.md`, implementación actual `engine/src/games/<id>/game.ts`, HUB actual y sus audits en `docs/auditoria/`.
 
 ## 1. Resumen ejecutivo
@@ -115,7 +115,7 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 
 **Regresiones del usuario cerradas:** ajuste a pantalla y pantalla completa (`2a4e303`), capturas de los 32 juegos (`4b91c49`, `2a4e303`), temas claro/oscuro/retro (`2a4e303`), bindings que hacían inalcanzables acciones básicas — hard drop, hold, turbo, armas, diagonales, cartas — (`2a4e303`), y pérdidas de mecánicas por juego (`916aa55`, `ef9e2a0`, `bde70e8`, `74b1da8`, `4b15b79`).
 
-**Valoración:** no se promociona a `rc`. La versión permanece en **`0.2.0-beta.0`**. De los cinco puntos abiertos, los puntos 2, 3 y 4 están cerrados con evidencia; los puntos 1 y 5 tienen una decisión propuesta que requiere tu aprobación:
+**Valoración histórica (28-nov-2026):** no se promocionó a `rc`. La versión pasó a **`0.3.0-beta.0`** para una auditoría final. De los cinco puntos abiertos, los puntos 2, 3 y 4 están cerrados con evidencia; los puntos 1 y 5 fueron aprobados por el usuario:
 1. P2 humano de Puyo Puyo: **APROBADO DIFERIR A v1.1** (28-nov-2026). Requiere enrutado de entrada por slot en el host y `rules.winner` de dos jugadores, fuera del contrato actual del juego; añadir acciones `p2*` sin bindings repetiría el P0 ya corregido. Se mantiene `players:[1]` con CPU.
 2. Letterbox estricto por juego: **CERRADO** (`5bb9a6d`) — `GAME_VIEWPORTS` y `viewportFor(id)` en `engine/src/games/index.ts` declaran los 32 mundos lógicos (Pong 960×600, Flappy 480×640, Centipede 640×480, etc.; cada entrada cita la constante exportada o las líneas del `render` que la verifican). `engine/demo/main.ts` usa ese viewport al crear `createCanvasRenderer` y al capturar miniaturas; `captureThumbnail` acepta la opción `viewport` y escala sin deformar con `computeLetterbox`. Evidencia: `npm test` **41 archivos / 454 tests** en verde (nuevos tests de los 32 viewports y del viewport en miniaturas); `npm run test:e2e` **19/19** en Firefox (nuevo caso `#game/pong` 960×600 y `#game/flappy` 480×640; letterbox y fullscreen de Pong ajustados); `npm run typecheck` limpio; `npm run build:hub` OK; golden hash intacto.
 3. Reglas de logros por juego: **CERRADO** — `engine/src/game/achievement-rules.ts` declara 62 reglas para los 32 títulos; `installAchievements()` cablea el `progressTrackingPlugin` con esas reglas en `engine/demo/main.ts` (evidencia detallada abajo).
@@ -136,4 +136,4 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 
 Las reglas que sustituyen un logro legacy no expresable con `AchievementRule` (sin evento de "salto", "muerte", "perfección" o tiempo) llevan `description` con la aproximación en el archivo de reglas y se listan como **por verificar** en el informe de entrega; ninguna inventa eventos: todas usan eventos reales del juego correspondiente.
 
-**Valoración final presentada al usuario (28-nov-2026):** las cinco cuestiones abiertas están cerradas o aprobadas (Puyo P2 diferido a v1.1; prueba online ampliada a 36 000 ticks), y las regresiones originales están verificadas. La versión **permanece en `0.2.0-beta.0`** a la espera de la aprobación explícita del usuario para promocionar a `rc`; no se promociona automáticamente.
+**Valoración final presentada al usuario (28-nov-2026):** las cinco cuestiones abiertas están cerradas o aprobadas (Puyo P2 diferido a v1.1; prueba online ampliada a 36 000 ticks), y las regresiones originales están verificadas. La versión pasó a **`0.3.0-beta.0`** para una última auditoría; no se promociona a `rc` sin la aprobación explícita del usuario tras esa auditoría.
