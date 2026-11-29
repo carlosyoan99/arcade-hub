@@ -330,7 +330,7 @@ test('R reinicia la simulación con la misma semilla y anuncia el hash del tick 
   await page.goto('/#game/tetris?seed=4242');
   const hash = page.getByTestId('hash');
   const initial = await hash.getAttribute('data-initial-hash');
-  expect(initial).toMatch(/^0:/);
+  expect(initial).toMatch(/^[0-9a-f]{8}-[0-9a-f]+$/);
   await expect.poll(async () => (await hash.textContent()) !== initial).toBe(true);
 
   await page.keyboard.press('KeyR');
