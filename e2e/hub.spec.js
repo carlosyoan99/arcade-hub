@@ -496,3 +496,28 @@ test('semilla compartible: URL y dos contextos producen el mismo hash inicial', 
 
   expect(consoleErrors).toEqual([]);
 });
+
+test('cada sesión sin semilla estrena semilla y hash distintos', async ({
+  page,
+  browser,
+  consoleErrors,
+}) => {
+  await page.goto('/#game/pong');
+  const seedA = await page.getByTestId('seed').textContent();
+  const hashA = await page.getByTestId('hash').getAttribute('data-initial-hash');
+  expect(page.url()).toContain('?seed=');
+
+  const context = await browser.newContext();
+  try {
+    const other = await context.newPage();
+    await other.goto('/#game/pong');
+    const seedB = await other.getByTestId('seed').textContent();
+    const hashB = await other.getByTestId('hash').getAttribute('data-initial-hash');
+    expect(seedB).not.toBe(seedA);
+    expect(hashB).not.toBe(hashA);
+  } finally {
+    await context.close();
+  }
+
+  expect(consoleErrors).toEqual([]);
+});

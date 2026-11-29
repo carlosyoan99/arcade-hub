@@ -13,6 +13,8 @@ import {
   bindingsFor,
   DEFAULT_SEED,
   filterGames,
+  freshSeed,
+  hasSeedInRoute,
   formatPlayers,
   gameCard,
   GAME_VIEWPORTS,
@@ -26,6 +28,24 @@ import {
   THEME_SCHEMA,
   touchActionsFor,
 } from '../src/ui/hub-model.js';
+
+describe('semilla por sesión', () => {
+  it('usa el generador inyectado y nunca Math.random', () => {
+    const getRandomValues = vi.fn(<T extends ArrayBufferView>(values: T): T => {
+      (values as unknown as Uint32Array)[0] = 987654321;
+      return values;
+    });
+    const source = { getRandomValues };
+    expect(freshSeed(source)).toBe(987654321 % 2_147_483_647);
+    expect(source.getRandomValues).toHaveBeenCalledOnce();
+  });
+
+  it('detecta semilla explícita en la ruta', () => {
+    expect(hasSeedInRoute('#game/pong')).toBe(false);
+    expect(hasSeedInRoute('#game/pong?seed=777')).toBe(true);
+    expect(hasSeedInRoute('#game/pong?foo=1')).toBe(false);
+  });
+});
 
 describe('hub-model · filtrado', () => {
   it('devuelve los 32 juegos ordenados por título con la consulta vacía', () => {

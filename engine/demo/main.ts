@@ -17,8 +17,10 @@ import {
   bindingsFor,
   DEFAULT_SEED,
   filterGames,
+  freshSeed,
   gamepadButtonsFor,
   gameCard,
+  hasSeedInRoute,
   isTheme,
   nextTheme,
   parseRoute,
@@ -284,7 +286,7 @@ function applyTheme(next: Theme, announce = false): void {
 
 let current: GameDefinition<object> | undefined;
 let difficulty: Difficulty = parseDifficulty(difficultySelect.value);
-let activeSeed = DEFAULT_SEED;
+let activeSeed = freshSeed();
 let simulation = createDifficultySimulation(findGame('pong')!, {
   seed: activeSeed,
   difficulty,
@@ -503,8 +505,9 @@ function syncRoute(): void {
     history.replaceState(null, '', `${location.pathname}${location.search}`);
     return;
   }
-  if (current?.id === game.id && activeSeed === route.seed && !stage.hidden) return;
-  mount(game, route.seed);
+  const seed = hasSeedInRoute(location.hash) ? route.seed : freshSeed();
+  if (current?.id === game.id && activeSeed === seed && !stage.hidden) return;
+  mount(game, seed);
 }
 
 themeButton.addEventListener('click', () => applyTheme(nextTheme(theme), true));

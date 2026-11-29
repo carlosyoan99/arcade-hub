@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 
 // Espejo de engine/src/net/protocol.ts y server/src/protocol.js (v1).
 const V = 1;
-const TICKS = 600;
+/** 10 minutos de simulación a 60 Hz: sustituye la prueba manual online. */
+const TICKS = 36_000;
 const HASH_INTERVAL = 30;
 const HASH_VALUE = '600:3336926330:e22d095e-20';
 const ROOM_CODE = 'E2E426';
@@ -35,7 +36,9 @@ function lastOf(client, type) {
   return found.at(-1);
 }
 
-test('dos clientes relayan 600 ticks idénticos sin desync', async ({ page, context }) => {
+test('dos clientes relayan 36000 ticks (10 min) idénticos sin desync', async ({ page, context }) => {
+  // 36 000 tramas por cliente: el timeout por defecto (30 s) se queda corto.
+  test.setTimeout(300_000);
   const second = await context.newPage();
   await page.goto('/');
   await second.goto('/');
@@ -72,7 +75,7 @@ test('dos clientes relayan 600 ticks idénticos sin desync', async ({ page, cont
   expect(joinedB).toMatchObject({ v: V, t: 'joined', code: ROOM_CODE, hostId: joinedA.hostId });
   expect(joinedB.seed).toBe(joinedA.seed);
 
-  // 600 ticks de input por cliente + hashes coincidentes cada 30 ticks.
+  // 36 000 ticks de input por cliente + hashes coincidentes cada 30 ticks.
   // Un único evaluate por cliente: la página envía la cinta completa de una vez.
   const tape = Array.from({ length: TICKS }, (_, tick) => actionsFor(tick));
   const sendTape = (pageUnderTest) =>
@@ -97,8 +100,8 @@ test('dos clientes relayan 600 ticks idénticos sin desync', async ({ page, cont
       .filter((message) => message.t === 'input' && message.from === from)
       .map(({ tick, actions }) => ({ tick, actions }));
 
-  await expect.poll(() => relayFrom(a, idB).length, { timeout: 30_000 }).toBe(TICKS);
-  await expect.poll(() => relayFrom(b, idA).length, { timeout: 30_000 }).toBe(TICKS);
+  await expect.poll(() => relayFrom(a, idB).length, { timeout: 180_000 }).toBe(TICKS);
+  await expect.poll(() => relayFrom(b, idA).length, { timeout: 180_000 }).toBe(TICKS);
 
   const tapeA = relayFrom(a, idB);
   const tapeB = relayFrom(b, idA);
@@ -109,8 +112,9 @@ test('dos clientes relayan 600 ticks idénticos sin desync', async ({ page, cont
   // Los hashes también se relayan y son idénticos; nadie reporta desync.
   const hashesFrom = (client, from) =>
     client.messages().filter((message) => message.t === 'hash' && message.from === from);
-  await expect.poll(() => hashesFrom(a, idB).length, { timeout: 30_000 }).toBe(19);
-  await expect.poll(() => hashesFrom(b, idA).length, { timeout: 30_000 }).toBe(19);
+  const expectedHashes = Math.floor((TICKS - 1) / HASH_INTERVAL);
+  await expect.poll(() => hashesFrom(a, idB).length, { timeout: 180_000 }).toBe(expectedHashes);
+  await expect.poll(() => hashesFrom(b, idA).length, { timeout: 180_000 }).toBe(expectedHashes);
   expect(hashesFrom(a, idB).map(({ tick, value }) => ({ tick, value }))).toEqual(
     hashesFrom(b, idA).map(({ tick, value }) => ({ tick, value })),
   );

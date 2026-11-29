@@ -21,8 +21,27 @@ export type HubRoute =
   | { readonly view: 'game'; readonly id: string; readonly seed: number }
   | { readonly view: 'hub' };
 
-/** Semilla por defecto: la misma de siempre, ahora compartible en la URL. */
+/** Semilla histórica, usada solo para miniaturas y enlaces sin semilla explícita. */
 export const DEFAULT_SEED = 12345;
+
+/**
+ * Semilla nueva por sesión. Usa el generador criptográfico del navegador (nunca
+ * `Math.random`) para que dos partidas distintas tengan hashes distintos; la
+ * URL con `?seed=<n>` sigue reproduciendo una sesión concreta.
+ */
+export function freshSeed(
+  source: Pick<Crypto, 'getRandomValues'> = globalThis.crypto,
+): number {
+  const values = new Uint32Array(1);
+  source.getRandomValues(values);
+  return (values[0] ?? 0) % 2_147_483_647;
+}
+
+/** ¿La ruta trae una semilla explícita? Si no, la sesión estrena una. */
+export function hasSeedInRoute(hash: string): boolean {
+  const query = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
+  return new URLSearchParams(query).has('seed');
+}
 
 /** Temas del HUB, con el mismo juego de tokens en los tres. */
 export const THEMES = ['dark', 'light', 'retro'] as const;
