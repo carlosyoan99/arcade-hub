@@ -8,6 +8,8 @@ import { audioPlugin } from '../src/audio/manager.js';
 import { eventFanoutPlugin } from '../src/render/event-fanout.js';
 import { gameFeelPlugin } from '../src/render/game-feel.js';
 import { installAchievements } from '../src/index.js';
+import { HASH_INTERVAL } from '../src/net/protocol.js';
+import { createRoomClient, type NetSocket, type RoomClient } from '../src/net/room-client.js';
 import { particlesPlugin, PARTICLES_SERVICE, type ParticleSystem } from '../src/render/particles.js';
 import { createCanvasRenderer, type CanvasRenderer } from '../src/render/canvas2d.js';
 import { captureThumbnail } from '../src/render/thumbnail.js';
@@ -17,12 +19,14 @@ import {
   bindingsFor,
   DEFAULT_SEED,
   filterGames,
+  formatRoster,
   freshSeed,
   gamepadButtonsFor,
   gameCard,
   hasSeedInRoute,
   isTheme,
   nextTheme,
+  onlineRelayUrl,
   parseRoute,
   routeFor,
   tapActionFor,
@@ -57,6 +61,17 @@ const status = el<HTMLElement>('#status');
 const results = el<HTMLElement>('#results');
 const difficultySelect = el<HTMLSelectElement>('#difficulty');
 const canvas = el<HTMLCanvasElement>('#screen');
+const onlineToggle = el<HTMLButtonElement>('#online-toggle');
+const onlinePanel = el<HTMLElement>('#online-panel');
+const roomCodeInput = el<HTMLInputElement>('#room-code');
+const playerNameInput = el<HTMLInputElement>('#player-name');
+const onlineConnectButton = el<HTMLButtonElement>('#online-connect');
+const onlineLeaveButton = el<HTMLButtonElement>('#online-leave');
+const onlineState = el<HTMLOutputElement>('#online-state');
+const netTickOutput = el<HTMLOutputElement>('#net-tick');
+const netHashOutput = el<HTMLOutputElement>('#net-hash');
+const desyncOutput = el<HTMLOutputElement>('#desync');
+const rosterOutput = el<HTMLElement>('#roster');
 
 const presentationPlugins = [
   eventFanoutPlugin(),
@@ -312,36 +327,39 @@ let lastTick = 0;
 /** Acciones de gestos que el host no conoce (double tap táctil), de un tick. */
 let queuedActions: ActionName[] = [];
 
+/** Lee el host una vez por tick. En red se omite el puntero: no es reproducible. */
+function collectInputs(includePointer = true): ActionName[] {
+  host?.poll(simulation.clock.tick);
+  const frame = host?.frame();
+  const queued = queuedActions;
+  queuedActions = [];
+  const actions: ActionName[] = [...(frame?.actions ?? []), ...queued];
+  const pressed = actions.join(' ');
+  if (actionsOutput.textContent !== pressed) actionsOutput.textContent = pressed;
+  if (frame === undefined && queued.length === 0) return [];
+  // El host normaliza al canvas; el letterbox convierte a coordenadas del
+  // mundo antes de escribir el puntero virtual en la cinta del tick.
+  if (includePointer && frame?.pointer !== undefined) {
+    const view = renderer;
+    const { x, y, active } = frame.pointer;
+    if (view !== undefined) {
+      const world = view.toWorld(x * view.viewWidth, y * view.viewHeight);
+      const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+      simulation.actions.setPointer(
+        clamp01(world.x / view.worldWidth),
+        clamp01(world.y / view.worldHeight),
+        active,
+      );
+    }
+  }
+  return actions;
+}
+
 const loop = createLoop({
   get simulation() {
     return simulation;
   },
-  getInputs: () => {
-    host?.poll(simulation.clock.tick);
-    const frame = host?.frame();
-    const queued = queuedActions;
-    queuedActions = [];
-    const actions: ActionName[] = [...(frame?.actions ?? []), ...queued];
-    const pressed = actions.join(' ');
-    if (actionsOutput.textContent !== pressed) actionsOutput.textContent = pressed;
-    if (frame === undefined && queued.length === 0) return [];
-    // El host normaliza al canvas; el letterbox convierte a coordenadas del
-    // mundo antes de escribir el puntero virtual en la cinta del tick.
-    if (frame?.pointer !== undefined) {
-      const view = renderer;
-      const { x, y, active } = frame.pointer;
-      if (view !== undefined) {
-        const world = view.toWorld(x * view.viewWidth, y * view.viewHeight);
-        const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
-        simulation.actions.setPointer(
-          clamp01(world.x / view.worldWidth),
-          clamp01(world.y / view.worldHeight),
-          active,
-        );
-      }
-    }
-    return actions;
-  },
+  getInputs: () => collectInputs(),
   render: () => paint(),
 });
 
@@ -407,7 +425,144 @@ function ensureLoop(): void {
   }
 }
 
+// --- Sala online: opción explícita del HUB. El modo local sigue intacto. ---
+let onlineClient: RoomClient | undefined;
+let onlineSocket: WebSocket | undefined;
+let onlineRaf: number | null = null;
+let onlineLastTime = 0;
+let onlineAccumulator = 0;
+let onlineTick = 0;
+let desyncCount = 0;
+
+function renderRoster(): void {
+  const joined = onlineClient?.joined;
+  rosterOutput.textContent = formatRoster(joined?.players ?? [], joined?.spectators ?? []);
+}
+
+function disconnectOnline(message = 'Desconectado'): void {
+  if (onlineRaf !== null) cancelAnimationFrame(onlineRaf);
+  onlineRaf = null;
+  onlineClient?.close();
+  onlineClient = undefined;
+  if (onlineSocket !== undefined && onlineSocket.readyState < WebSocket.CLOSING) onlineSocket.close();
+  onlineSocket = undefined;
+  onlineTick = 0;
+  onlineAccumulator = 0;
+  desyncCount = 0;
+  netTickOutput.textContent = '0';
+  netHashOutput.textContent = '—';
+  desyncOutput.textContent = '0';
+  onlineState.textContent = message;
+  onlineConnectButton.disabled = false;
+  onlineLeaveButton.disabled = true;
+  rosterOutput.textContent = formatRoster([], []);
+  if (loop.isRunning && loop.isPaused) loop.resume();
+}
+
+function startOnlineLoop(): void {
+  if (onlineRaf !== null || onlineClient === undefined) return;
+  onlineLastTime = performance.now();
+  const frame = (time: number): void => {
+    const client = onlineClient;
+    if (client === undefined || client.state !== 'joined') return;
+    const delta = time - onlineLastTime;
+    onlineLastTime = time;
+    // El versus no corre en solitario: arranca cuando hay dos jugadores.
+    if ((client.joined?.players.length ?? 0) >= 2 && client.lockstep !== undefined) {
+      onlineAccumulator += Math.min(delta, 250);
+      const dtMs = simulation.clock.dt * 1000;
+      while (onlineAccumulator >= dtMs) {
+        onlineAccumulator -= dtMs;
+        // `createRoomClient` publica el input en `tick + delay` (delay 3) y
+        // alimenta su `createLockstep` con las cintas relayadas.
+        const target = client.submitInput(onlineTick, collectInputs(false));
+        if (target === undefined) break;
+        // El lockstep fecha cada cinta en `currentTick + delay`: se avanza ese
+        // tick, no el tick local desde el que se originó el input.
+        const tape = client.lockstep.advance(target);
+        if (tape === undefined) break; // stall: falta el input del par
+        simulation.tick(tape);
+        onlineTick += 1;
+        const simTick = simulation.clock.tick;
+        netTickOutput.textContent = String(simTick);
+        if (simTick % HASH_INTERVAL === 0) {
+          // `Simulation.hash()` ya cubre `ctx.progression`, acciones, timers
+          // y estado: mismo seed + misma cinta ⇒ mismo hash en ambos clientes.
+          // El hash va en el tick corriente, no en el tick destino del input.
+          const value = simulation.hash();
+          client.recordHash(simTick, value);
+          netHashOutput.textContent = value;
+        }
+      }
+      paint();
+    }
+    onlineRaf = requestAnimationFrame(frame);
+  };
+  onlineRaf = requestAnimationFrame(frame);
+}
+
+function connectOnline(): void {
+  if (onlineClient !== undefined || current === undefined) return;
+  const code = roomCodeInput.value.trim().toUpperCase();
+  const name = playerNameInput.value.trim();
+  if (!/^[A-Z0-9]{4,8}$/.test(code) || name.length === 0) {
+    onlineState.textContent = 'Código o nombre inválido';
+    return;
+  }
+  const socket = new WebSocket(onlineRelayUrl(location.search));
+  onlineSocket = socket;
+  // Socket inyectado: el cliente de red no depende del WebSocket global.
+  const adapter: NetSocket = {
+    send: (data) => socket.send(data),
+    close: () => socket.close(),
+    get readyState() {
+      return socket.readyState;
+    },
+    addEventListener: (type, listener) => socket.addEventListener(type, listener as EventListener),
+    removeEventListener: (type, listener) =>
+      socket.removeEventListener(type, listener as EventListener),
+  };
+  onlineState.textContent = 'Conectando…';
+  onlineConnectButton.disabled = true;
+  onlineLeaveButton.disabled = false;
+  desyncCount = 0;
+  desyncOutput.textContent = '0';
+  onlineClient = createRoomClient({
+    socket: adapter,
+    name,
+    code,
+    delay: 3,
+    hashInterval: HASH_INTERVAL,
+    onJoined: (message) => {
+      onlineState.textContent = `Sala ${message.code}`;
+      renderRoster();
+      startOnlineLoop();
+    },
+    onPeerJoined: () => renderRoster(),
+    onPeerLeft: () => renderRoster(),
+    onDesync: (report) => {
+      desyncCount += 1;
+      desyncOutput.textContent = String(desyncCount);
+      status.textContent = `Desync online en tick ${report.tick}`;
+    },
+    onError: (error) => {
+      onlineState.textContent = error.code;
+      status.textContent = `Error online: ${error.code}`;
+    },
+  });
+  socket.addEventListener('close', () => {
+    if (onlineClient !== undefined) disconnectOnline();
+  });
+  if (loop.isRunning && !loop.isPaused) loop.pause();
+  // `send()` respeta readyState: el handshake debe esperar a `open`.
+  if (socket.readyState === WebSocket.OPEN) onlineClient.hello();
+  else socket.addEventListener('open', () => onlineClient?.hello(), { once: true });
+}
+
 function showHub(message = 'Vitrina de juegos'): void {
+  disconnectOnline();
+  onlinePanel.hidden = true;
+  onlineToggle.setAttribute('aria-expanded', 'false');
   host?.detach();
   host = undefined;
   renderer = undefined;
@@ -428,6 +583,7 @@ function showHub(message = 'Vitrina de juegos'): void {
 }
 
 function mount(game: GameDefinition<object>, seed: number): void {
+  disconnectOnline();
   host?.detach();
   current = game;
   activeSeed = seed;
@@ -549,6 +705,13 @@ copySeedButton.addEventListener('click', () => {
   );
 });
 fullscreenButton.addEventListener('click', () => void toggleFullscreen());
+onlineToggle.addEventListener('click', () => {
+  const open = onlinePanel.hidden;
+  onlinePanel.hidden = !open;
+  onlineToggle.setAttribute('aria-expanded', String(open));
+});
+onlineConnectButton.addEventListener('click', connectOnline);
+onlineLeaveButton.addEventListener('click', () => disconnectOnline());
 // Cell Swarm: doble tap sobre el mundo activa el impulso; el tap simple ya
 // divide (host) y las tres zonas en pantalla cubren dividir/expulsar/impulso.
 canvas.addEventListener('dblclick', (event) => {

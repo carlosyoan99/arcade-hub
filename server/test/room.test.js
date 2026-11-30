@@ -63,6 +63,37 @@ test('sala con 2 jugadores y espectador: roster, seed y host', () => {
   assert.equal(messages(spec, 'peer-joined').length, 0);
 });
 
+test('peer-joined lleva el tick de la sala, no el reloj local de cada cliente', () => {
+  const registry = new RoomRegistry({ seedFactory: () => 12345 });
+  const first = makeClient('first');
+  const second = makeClient('second');
+  assert.equal(registry.join('JOINT', first, 'player').ok, true);
+  first.room = registry.get('JOINT');
+
+  // La sala avanza a 7 con inputs reales antes de que llegue el segundo.
+  for (let tick = 0; tick <= 7; tick++) {
+    assert.equal(registry.relay(first, { v: 1, t: 'input', tick, actions: [] }).ok, true);
+  }
+  assert.equal(registry.get('JOINT').currentTick, 7);
+
+  assert.equal(registry.join('JOINT', second, 'player').ok, true);
+  second.room = registry.get('JOINT');
+  const peerJoined = messages(first, 'peer-joined').at(-1);
+  assert.deepEqual(peerJoined, {
+    v: 1,
+    t: 'peer-joined',
+    player: { id: 'second', name: 'second', role: 'player' },
+    tick: 7,
+  });
+  // Un nuevo jugador entra en tick 0 si la sala todavía no ha relayado nada.
+  const clean = new RoomRegistry({ seedFactory: () => 1 });
+  const a = makeClient('a');
+  const b = makeClient('b');
+  clean.join('JOINT', a, 'player');
+  clean.join('JOINT', b, 'player');
+  assert.equal(messages(a, 'peer-joined').at(-1).tick, 0);
+});
+
 test('relay de input llega a jugadores y espectadores, nunca al emisor', () => {
   const { registry, p1, p2, spec } = setup();
   const result = registry.relay(p1, { v: 1, t: 'input', tick: 4, actions: ['p1Up'] });

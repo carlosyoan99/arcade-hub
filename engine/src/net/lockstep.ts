@@ -30,6 +30,8 @@ export interface LockstepController {
   /** Número de ticks de hashes retenidos (debe permanecer acotado). */
   readonly hashTicks: number;
   players(): readonly string[];
+  /** Alinea la base local con un tick autoritativo (p. ej. `peer-joined`). Nunca retrocede. */
+  alignBase(tick: number): void;
   addPlayer(id: string, fromTick?: number): void;
   removePlayer(id: string): void;
   /** Registra el input local para currentTick + delay y lo publica vía onInput. */
@@ -92,6 +94,12 @@ export function createLockstep(config: LockstepConfig): LockstepController {
     },
     players(): readonly string[] {
       return [...ids].sort();
+    },
+    alignBase(tick: number): void {
+      requireTick(tick);
+      // Un cliente atrasado salta hasta el tick de la sala; uno adelantado
+      // conserva su base (no se puede deshacer una cinta ya entregada).
+      lastAdvanced = Math.max(lastAdvanced, tick - 1);
     },
     addPlayer(id: string, fromTick: number = lastAdvanced + 1): void {
       if (ids.has(id)) return;

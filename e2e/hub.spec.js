@@ -699,3 +699,78 @@ test('P2-2: abrir un juego no genera miniaturas y reentrar reutiliza las cachead
 
   expect(consoleErrors).toEqual([]);
 });
+
+test('Sala online: dos páginas comparten roster y 0 desync (opción explícita)', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext();
+  const first = await context.newPage();
+  const second = await context.newPage();
+  const errors = [];
+  for (const page of [first, second]) {
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`${page.url()}: ${message.text()}`);
+    });
+    page.on('pageerror', (error) => errors.push(`${page.url()}: ${error.message}`));
+  }
+
+  try {
+    // Misma semilla y dificultad: misma curva de progresión en ambos clientes.
+    await Promise.all([
+      first.goto('/#game/pong?seed=4242'),
+      second.goto('/#game/pong?seed=4242'),
+    ]);
+    await expect(first.locator('#online-panel')).toBeHidden();
+    await expect(first.locator('#stage')).toBeVisible();
+
+    await first.locator('#online-toggle').click();
+    await second.locator('#online-toggle').click();
+    await expect(first.locator('#online-panel')).toBeVisible();
+    await expect(first.locator('#online-toggle')).toHaveAttribute('aria-expanded', 'true');
+
+    await first.getByTestId('room-code').fill('HUB426');
+    await second.getByTestId('room-code').fill('HUB426');
+    await first.getByTestId('player-name').fill('Ada');
+    await second.getByTestId('player-name').fill('Bob');
+
+    // El socket se crea al pulsar Conectar: el evento se arma antes del clic.
+    const socketEvents = [first.waitForEvent('websocket'), second.waitForEvent('websocket')];
+    await Promise.all([
+      first.getByTestId('online-connect').click(),
+      second.getByTestId('online-connect').click(),
+    ]);
+    const sockets = await Promise.all(socketEvents);
+    expect(sockets[0].url()).toMatch(/^ws:\/\/[^/]+:8787\/?$/);
+    expect(sockets[1].url()).toBe(sockets[0].url());
+
+    // Roster compartido: ambos nombres visibles en las dos páginas.
+    for (const page of [first, second]) {
+      await expect(page.getByTestId('roster')).toContainText('Ada');
+      await expect(page.getByTestId('roster')).toContainText('Bob');
+      await expect(page.getByTestId('online-state')).toContainText('HUB426');
+    }
+
+    // La cinta lockstep avanza y se comparte el hash cada HASH_INTERVAL ticks.
+    for (const page of [first, second]) {
+      await expect
+        .poll(async () => Number(await page.getByTestId('net-tick').textContent()), {
+          timeout: 60_000,
+        })
+        .toBeGreaterThan(30);
+      await expect(page.getByTestId('net-hash')).not.toHaveText('—');
+    }
+    await expect
+      .poll(async () => await second.getByTestId('net-hash').textContent(), { timeout: 30_000 })
+      .toBe(await first.getByTestId('net-hash').textContent());
+    await expect(first.getByTestId('desync')).toHaveText('0');
+    await expect(second.getByTestId('desync')).toHaveText('0');
+
+    await first.getByTestId('online-leave').click();
+    await expect(first.getByTestId('online-state')).toHaveText('Desconectado');
+    await expect(first.getByTestId('roster')).toContainText('Jugadores: —');
+  } finally {
+    await context.close();
+  }
+  expect(errors).toEqual([]);
+});

@@ -191,7 +191,14 @@ export function parseServerMessage(raw) {
         spectators: readPlayerList(obj.spectators),
       };
     case 'peer-joined':
-      return { v: NET_VERSION, t: 'peer-joined', player: readPlayerInfo(obj.player) };
+      return {
+        v: NET_VERSION,
+        t: 'peer-joined',
+        player: readPlayerInfo(obj.player),
+        // Tick autoritativo de la sala: la base del recién llegado no puede
+        // calcularla cada cliente con su `lastAdvanced` local (A-02/estático #5).
+        tick: readTick(obj),
+      };
     case 'peer-left':
       return { v: NET_VERSION, t: 'peer-left', id: readId(obj.id) };
     case 'input':
@@ -279,8 +286,8 @@ export function joined({ code, id, hostId, seed, players, spectators }) {
   };
 }
 
-export function peerJoined(client) {
-  return { v: NET_VERSION, t: 'peer-joined', player: toInfo(client) };
+export function peerJoined(client, tick) {
+  return { v: NET_VERSION, t: 'peer-joined', player: toInfo(client), tick: readTick({ tick }) };
 }
 
 export function peerLeft(id) {

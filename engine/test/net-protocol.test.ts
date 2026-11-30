@@ -138,6 +138,20 @@ describe('net/protocol — validación de mensajes v1', () => {
     expect(codeOf(() => parseServerText('not json'))).toBe('bad-json');
   });
 
+  it('peer-joined exige el tick de la sala (base compartida del lockstep)', () => {
+    const player = { id: 'p3', name: 'C', role: 'player' } as const;
+    expect(parseServerMessage({ v: 1, t: 'peer-joined', player, tick: 9 })).toEqual({
+      v: 1,
+      t: 'peer-joined',
+      player,
+      tick: 9,
+    });
+    expect(codeOf(() => parseServerMessage({ v: 1, t: 'peer-joined', player }))).toBe('bad-tick');
+    expect(codeOf(() => parseServerMessage({ v: 1, t: 'peer-joined', player, tick: -1 }))).toBe(
+      'bad-tick',
+    );
+  });
+
   it('encode/text son simétricos', () => {
     const message = { v: 1 as const, t: 'left' as const };
     expect(parseClientText(encode(message))).toEqual(message);

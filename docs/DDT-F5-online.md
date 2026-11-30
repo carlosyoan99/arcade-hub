@@ -1,9 +1,11 @@
 # DDT F5 — Online (implementado, v1)
 
-> 28-nov-2026 · Diseño técnico y estado actual de la fase de salas online tras la
-> auditoría pre-RC de `beta.0`. El contrato v1 existe y vive **solo** en
-> `@arcade/protocol` (`protocol/index.js` + `protocol/index.d.ts`); el engine y el
-> servidor solo lo reexportan (`engine/src/net/protocol.ts`, `server/src/protocol.js`).
+> 28-nov-2026 (actualizado 30-nov-2026) · Diseño técnico y estado actual de la fase
+> de salas online tras la auditoría pre-RC de `beta.0`. El contrato v1 existe y vive
+> **solo** en `@arcade/protocol` (`protocol/index.js` + `protocol/index.d.ts`); el engine
+> y el servidor solo lo reexportan (`engine/src/net/protocol.ts`, `server/src/protocol.js`).
+> El cierre de A-02/A-03/A-04 se resume en §9; las secciones 1-8 conservan el diseño
+> original salvo los puntos expresamente corregidos.
 
 ## 1. Objetivo
 
@@ -18,7 +20,9 @@ confirmados aquí; plan B: servidor autoritativo con snapshots.
 - `engine/src/net/`: `protocol.ts` (reexport), `lockstep.ts` (delay 2-3 ticks, cinta
   por tick, hashes) y `room-client.ts` (handshake, enrutado, cierre y errores).
 - Mensajes v1: `hello`, `join`, `input{tick,actions}`, `hash{tick,value}`, `left`.
-  Todos versionados y validados antes de tocar el estado de la sala.
+  Servidor→cliente: `welcome`, `joined`, `peer-joined{tick}`, `peer-left`, `input`,
+  `hash`, `desync`, `error`. Todos versionados y validados antes de tocar el estado de
+  la sala. `peer-joined` incluye el `tick` autoritativo de la sala (A-02).
 - `protocol/index.js` es la única fuente de constantes y validación. El E2E importa
   `NET_VERSION` y `HASH_INTERVAL` desde `@arcade/protocol`; no hay copias locales.
 
@@ -49,8 +53,11 @@ confirmados aquí; plan B: servidor autoritativo con snapshots.
 - `maxPayload = 64 KiB` por frame; los frames mayores se cierran con código 1009.
 - Rate limit por conexión: bucket de tokens, 1000 mensajes/segundo de recarga y
   ráfaga inicial de 5000, con un único `rate-limited` mientras esté vacío.
-- Ventana de ticks por conexión: `[último_tick - 2, último_tick + 300]`; fuera de ella
-  se responde `bad-tick-window` y no se relaya.
+- Ventana de ticks por conexión **solo para inputs**: `[último_tick - 5, último_tick + 300]`
+  (`TICK_WINDOW_BACK=2` + `INPUT_DELAY_MARGIN=3`, configurable con `inputWindowBack`).
+  Los hashes se validan contra `[0, max(tick_sala, último_input) + 300]` (A-03): un hash
+  atrasado se relaya y la sala decide si lo compara; fuera de rango se responde
+  `bad-tick-window` y no se relaya.
 - `input.actions` debe tener entre 1 y `MAX_ACTIONS_PER_INPUT = 16` nombres únicos
   (`bad-actions`). El tick «sin movimiento» se representa con una acción `idle`.
 - El cliente (`room-client.ts`) escucha `close`/`error`: pasa a `closed`, desacopla
@@ -68,7 +75,9 @@ confirmados aquí; plan B: servidor autoritativo con snapshots.
    `npx vitest run test/net-*.test.ts` en verde.
 3. E2E con dos clientes WebSocket reales: 36 000 ticks (10 min de simulación) con
    la cinta relayada y hashes coincidentes, sin `desync` ni `error`.
-4. `ws` es la única dependencia de runtime del servidor; el cliente no añade
+4. E2E del HUB publicado con dos páginas que usan `createRoomClient`: roster compartido,
+   tick > 30, hashes iguales y 0 desync (A-04).
+5. `ws` es la única dependencia de runtime del servidor; el cliente no añade
    dependencias.
 
 ## 7. Cobertura de tests
@@ -80,9 +89,17 @@ confirmados aquí; plan B: servidor autoritativo con snapshots.
 - `server/test/transport.test.js`: socket real con mensajes malformados, binario,
   tick fuera de ventana, `actions` vacías, flood, payload gigante y heartbeat.
 - `engine/test/net-*.test.ts`: protocolo, lockstep (delay, stall, desync, reset,
-  memoria) y room-client (handshake, drops, callbacks que lanzan, socket estilo Node).
+  memoria, `alignBase` y convergencia con el tick de `peer-joined`) y room-client
+  (handshake, drops, callbacks que lanzan, socket estilo Node, delay 3 con hash en el
+  tick corriente).
+- `protocol/test/protocol.test.js`: constructor `peerJoined(client, tick)` y rechazo de
+  ticks inválidos en la frontera.
+- `server/test/room.test.js`: `peer-joined` con `currentTick` de la sala.
+- `server/test/transport.test.js`: input en tick 3 + hash en tick 0 relayados sin error.
+- `engine/test/hub-model.test.ts`: URL del relay y formato del roster.
 - `e2e/net.spec.js`: relay de 36 000 ticks entre dos clientes con constantes
   importadas del workspace.
+- `e2e/hub.spec.js`: sala online del HUB con dos páginas (`waitForEvent('websocket')`).
 
 ## 8. Riesgos y fuera de alcance
 
@@ -92,3 +109,21 @@ confirmados aquí; plan B: servidor autoritativo con snapshots.
   o red de confianza; endurecer antes de exponerlo a Internet.
 - Sin reconexión: si un par cae, la sala sigue con los demás y el host se migra;
   el cliente caído debe volver a hacer `hello`/`join`.
+
+## 9. Estado real a 30-nov-2026 (cierre de A-02/A-03/A-04)
+
+- **A-02 cerrado**: `peer-joined` lleva `tick`, validado en `protocol/index.js:64-70,193-200`
+  y tipado en `protocol/index.d.ts:84-88,159`. `server/src/room.js:27-31,88,125` emite y
+  actualiza `currentTick`. `engine/src/net/lockstep.ts:98-109` alinea la base y fecha al
+  jugador; `engine/src/net/room-client.ts:172-192` aplica el tick del servidor. Queda como
+  límite conocido que el snapshot `joined` no incluye ticks por jugador.
+- **A-03 cerrado**: ventanas separadas en `server/src/transport.js:16-19,34,139-158`;
+  inputs con margen de delay 3 y hashes contra el tick de la sala.
+- **A-04 cerrado**: `engine/demo/main.ts:12,462-559` cablea `createRoomClient` en un panel
+  opt-in; la vista está en `engine/index.html:172-204` (y en el `index.html` generado) y
+  `e2e/hub.spec.js:703-776` comprueba dos páginas con roster, tick > 30 y 0 desync.
+- **No incluido en este cierre**: `Simulation.hash()` extendido (A-01), puntero en la
+  cinta de red (A-05) y los bloqueantes B-01/B-02 de `docs/auditoria/beta-03-estatico.md`.
+- **Validación**: `npm test` 42/42 archivos y 475/475 tests; `npm test -w @arcade/server`
+  20/20; `npm test -w @arcade/protocol` 3/3; `npm run typecheck` exit 0;
+  `npm run test:e2e` 24 passed; `npm run build:hub` exit 0. Golden `2e062b88-168` intacto.

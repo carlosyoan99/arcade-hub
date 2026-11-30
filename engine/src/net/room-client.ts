@@ -39,7 +39,7 @@ export interface RoomClientConfig {
   readonly delay?: 2 | 3;
   readonly hashInterval?: number;
   onJoined?(message: JoinedMessage): void;
-  onPeerJoined?(player: PlayerInfo): void;
+  onPeerJoined?(player: PlayerInfo, tick: number): void;
   onPeerLeft?(id: string): void;
   onDesync?(report: DesyncReport): void;
   onError?(error: ErrorMessage): void;
@@ -85,13 +85,19 @@ export function createRoomClient(config: RoomClientConfig): RoomClient {
   let id: string | undefined;
   let joined: JoinedMessage | undefined;
   let lockstep: LockstepController | undefined;
+  /** Tick autoritativo recibido en `peer-joined`, por si llega antes que el snapshot. */
+  const peerJoinTicks = new Map<string, number>();
   let detach: (() => void) | undefined;
 
   /** Igual que eventFanout: un callback defectuoso no debe romper el socket. */
-  const safeCall = <T>(callback: ((value: T) => void) | undefined, value: T): void => {
+  const safeCall = <T, U = undefined>(
+    callback: ((value: T, extra: U) => void) | undefined,
+    value: T,
+    extra?: U,
+  ): void => {
     if (callback === undefined) return;
     try {
-      callback(value);
+      callback(value, extra as U);
     } catch {
       // Se reporta el error al consumidor; el transporte sigue vivo.
     }
@@ -108,6 +114,7 @@ export function createRoomClient(config: RoomClientConfig): RoomClient {
     lockstep?.reset();
     lockstep = undefined;
     joined = undefined;
+    peerJoinTicks.clear();
     detachAll();
   };
 
@@ -150,23 +157,39 @@ export function createRoomClient(config: RoomClientConfig): RoomClient {
         state = 'joined';
         if (id === undefined) id = message.id;
         const players = message.players.filter((p) => p.role === 'player').map((p) => p.id);
-        lockstep = createLockstep({
-          players,
-          localId: id,
-          requireLocalInput: config.role !== 'spectator',
-          ...(config.delay !== undefined ? { delay: config.delay } : {}),
-          ...(config.hashInterval !== undefined ? { hashInterval: config.hashInterval } : {}),
-          onInput: (tick, actions) => {
-            if (config.role !== 'spectator') send({ v: NET_VERSION, t: 'input', tick, actions });
-          },
-          onDesync: (report) => safeCall(config.onDesync, report),
-        });
+        if (lockstep === undefined) {
+          lockstep = createLockstep({
+            players,
+            localId: id,
+            requireLocalInput: config.role !== 'spectator',
+            ...(config.delay !== undefined ? { delay: config.delay } : {}),
+            ...(config.hashInterval !== undefined ? { hashInterval: config.hashInterval } : {}),
+            onInput: (tick, actions) => {
+              if (config.role !== 'spectator') send({ v: NET_VERSION, t: 'input', tick, actions });
+            },
+            onDesync: (report) => safeCall(config.onDesync, report),
+          });
+        } else {
+          // El snapshot se reenvía al añadir/unirse: conservar la cinta evita
+          // perder frames que ya llegaron por el relay.
+          for (const playerId of players) {
+            if (!lockstep.players().includes(playerId)) {
+              lockstep.addPlayer(playerId, peerJoinTicks.get(playerId) ?? 0);
+            }
+          }
+        }
         safeCall(config.onJoined, message);
         break;
       }
       case 'peer-joined': {
-        if (message.player.role === 'player') lockstep?.addPlayer(message.player.id);
-        safeCall(config.onPeerJoined, message.player);
+        if (message.player.role === 'player') {
+          // A-02: el servidor fecha el ingreso; ni `joinedAt` ni la base se
+          // derivan del `lastAdvanced` local, que diverge entre clientes.
+          peerJoinTicks.set(message.player.id, message.tick);
+          lockstep?.alignBase(message.tick);
+          lockstep?.addPlayer(message.player.id, message.tick);
+        }
+        safeCall(config.onPeerJoined, message.player, message.tick);
         if (joined !== undefined) {
           const list = message.player.role === 'player' ? joined.players : joined.spectators;
           const exists = list.some((player) => player.id === message.player.id);
@@ -192,7 +215,15 @@ export function createRoomClient(config: RoomClientConfig): RoomClient {
         break;
       case 'input':
         // El espectador también arma la cinta, pero no puede aportar input propio.
-        if (message.from !== id) lockstep?.submit(message.from, message.tick, message.actions);
+        // Un frame que llega antes que el `joined` con el nuevo roster se
+        // descarta: `submit` lanzaría por un jugador aún no registrado.
+        if (
+          message.from !== id &&
+          lockstep !== undefined &&
+          lockstep.players().includes(message.from)
+        ) {
+          lockstep.submit(message.from, message.tick, message.actions);
+        }
         break;
       case 'hash':
         if (message.from !== id && lockstep !== undefined && id !== undefined) {

@@ -14,6 +14,7 @@ import {
   parseClientText,
   parseServerMessage,
   parseServerText,
+  peerJoined,
   welcome,
 } from '../index.js';
 
@@ -26,6 +27,27 @@ test('el paquete compartido expone el contrato v1 completo', () => {
   assert.equal(parseClientMessage({ v: 1, t: 'left' }).t, 'left');
   assert.deepEqual(parseServerMessage(welcome('host-1')), welcome('host-1'));
   assert.equal(parseServerText(encode(desyncMessage(30, []))).t, 'desync');
+});
+
+test('peer-joined lleva el tick de la sala y lo valida en la frontera', () => {
+  const player = { id: 'p3', name: 'C', role: 'player' };
+  const message = peerJoined(player, 12);
+  assert.deepEqual(message, { v: 1, t: 'peer-joined', player, tick: 12 });
+  assert.deepEqual(parseServerMessage(JSON.parse(encode(message))), message);
+  assert.throws(
+    () => peerJoined(player, -1),
+    (error) => error instanceof ProtocolError && error.code === 'bad-tick',
+  );
+  for (const bad of [
+    { ...message, tick: undefined },
+    { ...message, tick: 1.5 },
+    { ...message, tick: '7' },
+  ]) {
+    assert.throws(
+      () => parseServerMessage(bad),
+      (error) => error instanceof ProtocolError && error.code === 'bad-tick',
+    );
+  }
 });
 
 test('la validación compartida rechaza envelopes rotos y versión incorrecta', () => {

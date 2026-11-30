@@ -156,3 +156,70 @@ No se encontraron copias de la validación del protocolo fuera de `protocol/inde
 ## 10. Recomendación de RC
 
 **No promocionar a RC** mientras estén abiertos B-01 y B-02, y sin cerrar A-01 a A-05 o aceptarlas explícitamente como riesgo conocido. La base estática (fronteras, APIs prohibidas, golden hash, ausencia de `innerHTML`/`eval`) está en buen estado; el riesgo concentra en determinismo de snapshot/progresión y en el contrato de input online.
+
+---
+
+## 11. Cierre de A-02, A-03 y A-04 (30-nov-2026)
+
+Revisión del árbol de trabajo tras la implementación de los hallazgos altos de esta
+auditoría. **Las líneas de las secciones 0-10 corresponden a la instantánea del
+29-nov y no se han reescrito**; las referencias de abajo son las vigentes hoy.
+
+### A-02 — `peer-joined` con tick de sala: CERRADO
+- `protocol/index.js:64-70` valida `tick` con `readTick()`; `:193-200` exige el campo en
+  `peer-joined` (sin él: `bad-tick`); `:289-290` lo construye y lo valida al crear el mensaje.
+- `protocol/index.d.ts:84-88` tipa `PeerJoinedMessage.tick` y `:159` declara
+  `peerJoined(client, tick)`.
+- `server/src/room.js:27-31` mantiene `currentTick` (máximo relayado) y `:88` lo emite en
+  cada `peer-joined`; `:125` lo actualiza para inputs y hashes.
+- `engine/src/net/lockstep.ts:98-103` añade `alignBase()` (nunca retrocede) y `:104-109`
+  acepta `fromTick` explícito; `engine/src/net/room-client.ts:184-192` guarda el tick del
+  servidor, alinea la base y registra al jugador con ese tick; `:172-180` reutiliza el tick
+  guardado si el snapshot llega después.
+- Tests: `protocol/test/protocol.test.js:32`, `server/test/room.test.js:66`,
+  `engine/test/net-protocol.test.ts:141`, `engine/test/net-lockstep.test.ts:140` (dos
+  clientes con `lastAdvanced` distinto convergen) y `engine/test/net-room-client.test.ts:275`.
+- **Límite conocido**: el snapshot `joined` sigue sin llevar ticks por jugador; el base
+  compartido depende de que `peer-joined` llegue al cliente (el servidor lo emite antes
+  del snapshot). Un cliente que se une a una sala ya avanzada y se queda sin ese evento
+  no recupera el tick por la vía del snapshot.
+
+### A-03 — Ventana de ticks con delay 3: CERRADO
+- `server/src/transport.js:16-19` separa constantes (`TICK_WINDOW_BACK=2`,
+  `TICK_WINDOW_AHEAD=300`, `INPUT_DELAY_MARGIN=3`); `:34` configura la ventana de input
+  como `2 + 3` hacia atrás; `:139-149` la aplica solo a `input`; `:150-158` valida `hash`
+  contra `max(room.currentTick, lastTick) + 300` sin margen hacia atrás (un hash atrasado
+  se relaya y la sala decide si lo compara).
+- Tests: `server/test/transport.test.js:170` (tick fuera de ventana y hash atrasado),
+  `:205` (input en tick 3 + hash en tick 0 sin error) y
+  `engine/test/net-room-client.test.ts:299` (delay 3, hash en tick corriente y desync).
+- Consecuencia: el tick «sin movimiento» con `actions: []` se relaya tal cual (B-01 ya
+  cerrado en el árbol) y los hashes legítimos con `delay: 3` ya no se descartan.
+
+### A-04 — Modo online cableado en el HUB: CERRADO
+- `engine/demo/main.ts:12` importa `createRoomClient`; `:64-74` enlaza los elementos de la
+  vista de sala; `:462-501` ejecuta el bucle lockstep (`submitInput` + `recordHash` desde
+  `simulation.hash()`, delay 3); `:504-559` hace hello/join sobre un `NetSocket` inyectado
+  y actualiza roster, tick, hash y desync. El modo local sigue intacto y la sala es
+  opt-in (`showHub()` desconecta).
+- `engine/index.html:172-204` y el generado `index.html:172-204` contienen código,
+  nombre, roster, estado, tick, hash y desync; `engine/demo/hub.css:283-327` da estilo al
+  panel; `engine/src/ui/hub-model.ts:161-166,173-180` aporta la URL del relay y el roster.
+- `e2e/hub.spec.js:703-776`: dos páginas, `page.waitForEvent('websocket')` en `:738`,
+  mismo código/semilla, roster con ambos nombres, tick > 30, hashes iguales y `desync = 0`
+  en las dos, y abandono limpio. Tests nuevos de modelo en `engine/test/hub-model.test.ts:214`.
+
+### Validación ejecutada (30-nov-2026)
+
+| Comando | Resultado |
+| --- | --- |
+| `npm test` | ✅ 42 archivos / 475 tests (473 + 2 nuevos de `hub-model`). |
+| `npm test -w @arcade/server` | ✅ 20/20, 0 fallos. |
+| `npm test -w @arcade/protocol` | ✅ 3/3, 0 fallos. |
+| `npm run typecheck` | ✅ exit 0. |
+| `npm run test:e2e` | ✅ 24 passed (23 HUB + 1 red de 36 000 ticks), incluido el caso online. |
+| `npm run build:hub` | ✅ exit 0; `index.html` + `assets/` regenerados en la raíz. |
+
+**Estado de RD pendiente**: B-01 y B-02 (bloqueantes) y A-01, A-05 (alta) no se han
+tocado en esta revisión; la recomendación de RC de la sección 10 sigue vigente para
+esos puntos. Sí se consideran cerrados A-02, A-03 y A-04 dentro del alcance descrito.

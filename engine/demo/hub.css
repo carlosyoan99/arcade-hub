@@ -280,6 +280,52 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Sala online: panel opcional del HUB. El modo local no lo abre nunca. */
+.online-panel {
+  margin: 0 0 12px;
+  padding: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.online-panel__title {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.online-panel__fields {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.online-panel__fields input {
+  min-height: 32px;
+  width: 9ch;
+  padding: 7px 9px;
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.online-panel__fields input:focus-visible,
+.online-panel__fields button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.online-panel__state {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.online-panel__state output { color: var(--ink); letter-spacing: normal; }
+.online-panel__roster { margin: 6px 0 0; color: var(--ink); font-size: 12px; }
+
 /* El mundo se escala dentro del área que queda entre la cabecera y los
    controles: ni el canvas ni el HUD quedan bajo el pliegue en escritorio. */
 .stage { --stage-canvas-max-h: calc(100vh - 336px); }

@@ -245,7 +245,7 @@ describe('net/room-client — sala con 2 jugadores y espectador', () => {
       client.hello();
       socket.deliver({ v: 1, t: 'welcome', id: 'p1' });
       socket.deliver(joinedMessage('p1'));
-      socket.deliver({ v: 1, t: 'peer-joined', player: P2 });
+      socket.deliver({ v: 1, t: 'peer-joined', player: P2, tick: 0 });
       socket.deliver({ v: 1, t: 'peer-left', id: 'p2' });
       socket.deliver({ v: 1, t: 'desync', tick: 10, hashes: [{ from: 'p1', value: 'a' }] });
     }).not.toThrow();
@@ -270,6 +270,51 @@ describe('net/room-client — sala con 2 jugadores y espectador', () => {
     expect(client.state).toBe('closed');
     socket.emit('message', { v: 1, t: 'peer-left', id: 'p2' });
     expect(client.joined).toBeUndefined();
+  });
+
+  it('peer-joined con tick alinea la base y fecha el ingreso con ese tick', () => {
+    const peerTicks: number[] = [];
+    const socket = new MockSocket();
+    const client = createRoomClient({
+      socket,
+      name: 'p2',
+      code: 'abcd',
+      hashInterval: 10,
+      onPeerJoined: (_player, tick) => peerTicks.push(tick),
+    });
+    socket.deliver({ v: 1, t: 'welcome', id: 'p2' });
+    socket.deliver(joinedMessage('p2'));
+
+    // El tick 12 del ingreso viene del servidor, no del reloj local de p2.
+    client.submitInput(0, []);
+    socket.deliver({ v: 1, t: 'peer-joined', player: { id: 'p3', name: 'C', role: 'player' }, tick: 12 });
+    expect(peerTicks).toEqual([12]);
+    expect(() => client.lockstep?.advance(10)).toThrow(RangeError);
+    // El nuevo jugador cuenta desde 12 en todos los clientes, no desde
+    // `lastAdvanced + 1` de cada uno.
+    client.submitInput(11, []);
+    expect(socket.messages().at(-1)).toEqual({ v: 1, t: 'input', tick: 13, actions: [] });
+  });
+
+  it('delay 3: hashes en el tick corriente se comparan sin ventana estrecha', () => {
+    const socket = new MockSocket();
+    const desyncs: DesyncReport[] = [];
+    const client = createRoomClient({
+      socket,
+      name: 'p1',
+      code: 'abcd',
+      delay: 3,
+      hashInterval: 10,
+      onDesync: (report) => desyncs.push(report),
+    });
+    socket.deliver({ v: 1, t: 'welcome', id: 'p1' });
+    socket.deliver(joinedMessage('p1'));
+
+    expect(client.submitInput(0, ['p1Up'])).toBe(3);
+    client.recordHash(30, '30:aaa');
+    socket.deliver({ v: 1, t: 'hash', from: 'p2', tick: 30, value: '30:bbb' });
+    expect(desyncs).toHaveLength(1);
+    expect(desyncs[0]?.tick).toBe(30);
   });
 
   it('reset limpia la cinta conservando el roster (R5/R6)', () => {

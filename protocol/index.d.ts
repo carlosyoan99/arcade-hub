@@ -83,6 +83,8 @@ export interface PeerJoinedMessage {
   readonly v: 1;
   readonly t: 'peer-joined';
   readonly player: PlayerInfo;
+  /** Tick de la sala al que empieza a contar el jugador que llega. */
+  readonly tick: number;
 }
 
 export interface PeerLeftMessage {
@@ -154,7 +156,7 @@ export declare function joined(info: {
   readonly players: readonly PlayerInfo[];
   readonly spectators: readonly PlayerInfo[];
 }): JoinedMessage;
-export declare function peerJoined(client: PlayerInfo): PeerJoinedMessage;
+export declare function peerJoined(client: PlayerInfo, tick: number): PeerJoinedMessage;
 export declare function peerLeft(id: string): PeerLeftMessage;
 export declare function relayedInput(
   from: string,

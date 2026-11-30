@@ -140,6 +140,16 @@
             </select>
           </label>
           <button
+            id="online-toggle"
+            class="toolbar-button"
+            type="button"
+            data-testid="online-toggle"
+            aria-controls="online-panel"
+            aria-expanded="false"
+          >
+            Sala online
+          </button>
+          <button
             id="fullscreen"
             class="toolbar-button"
             type="button"
@@ -158,6 +168,41 @@
           <label class="seed">Hash <output id="hash" data-testid="hash">—</output></label>
           <label class="seed">Entradas <output id="actions" data-testid="actions"></output></label>
         </p>
+        <!-- Opción explícita: el modo local sigue siendo el comportamiento por defecto. -->
+        <section
+          id="online-panel"
+          class="online-panel"
+          data-testid="online-panel"
+          aria-labelledby="online-title"
+          hidden
+        >
+          <h3 id="online-title" class="online-panel__title">Sala online</h3>
+          <div class="online-panel__fields">
+            <label class="seed">
+              Código
+              <input id="room-code" data-testid="room-code" maxlength="8" autocomplete="off" spellcheck="false" value="ARCADE" />
+            </label>
+            <label class="seed">
+              Nombre
+              <input id="player-name" data-testid="player-name" maxlength="24" autocomplete="off" value="Jugador" />
+            </label>
+            <button id="online-connect" class="toolbar-button" type="button" data-testid="online-connect">
+              Conectar
+            </button>
+            <button id="online-leave" class="toolbar-button" type="button" data-testid="online-leave" disabled>
+              Abandonar
+            </button>
+          </div>
+          <p class="online-panel__state">
+            <span>Estado <output id="online-state" data-testid="online-state">Desconectado</output></span>
+            <span>Tick <output id="net-tick" data-testid="net-tick">0</output></span>
+            <span>Hash <output id="net-hash" data-testid="net-hash">—</output></span>
+            <span>Desync <output id="desync" data-testid="desync">0</output></span>
+          </p>
+          <p id="roster" class="online-panel__roster" data-testid="roster" aria-live="polite">
+            Jugadores: — · Espectadores: —
+          </p>
+        </section>
         <canvas id="screen" width="1024" height="700" aria-label="Pantalla del juego">
           Tu navegador no admite canvas.
         </canvas>

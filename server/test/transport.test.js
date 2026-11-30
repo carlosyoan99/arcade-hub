@@ -182,9 +182,15 @@ test('tick fuera de ventana y acciones vacías se rechazan (R3)', async (t) => {
   send(a, { v: 1, t: 'input', tick: 10, actions: ['up'] });
   assert.equal((await ok).tick, 10);
 
-  const past = waitFor(a, (m) => m.t === 'error' && m.code === 'bad-tick-window');
+  // El hash se fecha en el tick corriente, no en el tick destino del input:
+  // un hash atrasado se relayea y la sala decide si lo compara (A-03/#6).
+  const pastHashRelay = waitFor(b, (m) => m.t === 'hash' && m.tick === 0);
   send(a, { v: 1, t: 'hash', tick: 0, value: '0:aaa' });
-  assert.equal((await past).code, 'bad-tick-window');
+  assert.equal((await pastHashRelay).value, '0:aaa');
+
+  const futureHash = waitFor(a, (m) => m.t === 'error' && m.code === 'bad-tick-window');
+  send(a, { v: 1, t: 'hash', tick: 500, value: '500:aaa' });
+  assert.equal((await futureHash).code, 'bad-tick-window');
 
   // Un tick sin acciones es válido y debe relayarse tal cual.
   const emptyRelay = waitFor(
@@ -194,6 +200,49 @@ test('tick fuera de ventana y acciones vacías se rechazan (R3)', async (t) => {
   send(a, { v: 1, t: 'input', tick: 11, actions: [] });
   assert.deepEqual((await emptyRelay).actions, []);
   assert.equal(b.readyState, WebSocket.OPEN);
+});
+
+test('delay 3: input en tick 3 y hash en el tick corriente 0 se relayan sin error', async (t) => {
+  const { url } = await startServer(t);
+  const a = await newClient(t, url);
+  const b = await newClient(t, url);
+  const idA = (await handshake(a, 'A', 'DELAY3')).id;
+  await handshake(b, 'B', 'DELAY3');
+
+  const errors = [];
+  a.on('message', (raw) => {
+    const message = JSON.parse(String(raw));
+    if (message.t === 'error') errors.push(message.code);
+  });
+  const relayed = [];
+  b.on('message', (raw) => relayed.push(JSON.parse(String(raw))));
+
+  // `submitLocal(0)` con delay 3 publica el input en tick 3; el hash de ese
+  // mismo tick de simulación se envía en 0. La ventana del relay no debe
+  // descartar ninguno de los dos.
+  const gotBoth = waitFor(
+    b,
+    (m) => m.t === 'hash' && m.tick === 0 && relayed.some((frame) => frame.t === 'input'),
+  );
+  send(a, { v: 1, t: 'input', tick: 3, actions: ['up'] });
+  send(a, { v: 1, t: 'hash', tick: 0, value: '0:aaa' });
+  await gotBoth;
+
+  assert.deepEqual(errors, []);
+  assert.deepEqual(relayed.find((m) => m.t === 'input'), {
+    v: 1,
+    t: 'input',
+    from: idA,
+    tick: 3,
+    actions: ['up'],
+  });
+  assert.deepEqual(relayed.find((m) => m.t === 'hash'), {
+    v: 1,
+    t: 'hash',
+    from: idA,
+    tick: 0,
+    value: '0:aaa',
+  });
 });
 
 test('flood por encima del límite avisa una sola vez (R3)', async (t) => {

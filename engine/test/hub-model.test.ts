@@ -16,11 +16,13 @@ import {
   freshSeed,
   hasSeedInRoute,
   formatPlayers,
+  formatRoster,
   gameCard,
   GAME_VIEWPORTS,
   gamepadButtonsFor,
   isTheme,
   nextTheme,
+  onlineRelayUrl,
   parseRoute,
   routeFor,
   tapActionFor,
@@ -206,6 +208,21 @@ describe('hub-model · temas', () => {
   it('migra el tema legacy sin versión del HUB anterior', () => {
     const storage = createStorage(memoryStorage({ [THEME_SCHEMA.key]: '"light"' }));
     expect(storage.load(THEME_SCHEMA)).toBe('light');
+  });
+});
+
+describe('hub-model · sala online', () => {
+  it('deriva la URL del relay del query o del puerto v1 local', () => {
+    expect(onlineRelayUrl('')).toBe('ws://127.0.0.1:8787');
+    expect(onlineRelayUrl('?relay=192.168.1.5:9000')).toBe('ws://192.168.1.5:9000');
+    expect(onlineRelayUrl('?relay=wss://relay.example/')).toBe('wss://relay.example/');
+  });
+
+  it('formatea el roster compartido con jugadores y espectadores', () => {
+    expect(formatRoster([], [])).toBe('Jugadores: — · Espectadores: —');
+    expect(
+      formatRoster([{ name: 'Ada' }, { name: 'Bob' }], [{ name: 'Eva' }]),
+    ).toBe('Jugadores: Ada, Bob · Espectadores: Eva');
   });
 });
 

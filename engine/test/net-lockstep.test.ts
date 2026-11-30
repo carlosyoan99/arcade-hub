@@ -126,6 +126,67 @@ describe('net/lockstep — cinta por tick, delay y hashes', () => {
     expect(reports).toHaveLength(2);
   });
 
+  it('alignBase alinea la base con el tick de la sala sin retroceder', () => {
+    const lockstep = createLockstep({ players: ['p1'], localId: 'p1' });
+    lockstep.submit('p1', 0, []);
+    expect(lockstep.advance(0)).toEqual([]); // lastAdvanced = 0
+
+    lockstep.alignBase(8); // base local → 7
+    expect(() => lockstep.advance(6)).toThrow(RangeError);
+    lockstep.alignBase(2); // nunca retrocede
+    expect(() => lockstep.advance(6)).toThrow(RangeError);
+  });
+
+  it('con el tick de peer-joined, dos clientes con lastAdvanced distinto convergen', () => {
+    const joinTick = 8;
+    const makeClient = (advanced: number) => {
+      const lockstep = createLockstep({
+        players: ['p1', 'p2'],
+        localId: 'p1',
+        delay: 3,
+        hashInterval: 10,
+      });
+      for (let tick = 0; tick < advanced; tick++) {
+        lockstep.submit('p1', tick, []);
+        lockstep.submit('p2', tick, []);
+        lockstep.advance(tick);
+      }
+      return lockstep;
+    };
+    // A lleva 8 ticks de cinta; B solo 2 (latencia/stall distinta).
+    const a = makeClient(8);
+    const b = makeClient(2);
+    for (const lockstep of [a, b]) {
+      lockstep.alignBase(joinTick);
+      lockstep.addPlayer('p3', joinTick);
+      // Ambos comparten base: ningún tick anterior al ingreso es avanzable.
+      expect(() => lockstep.advance(joinTick - 2)).toThrow(RangeError);
+    }
+
+    const simA = createGameSimulation(pongGame, { seed: 4242 });
+    const simB = createGameSimulation(pongGame, { seed: 4242 });
+    const tapes: InputFrame[] = [];
+    for (let tick = joinTick + 1; tick <= joinTick + 12; tick++) {
+      for (const lockstep of [a, b]) {
+        lockstep.submit('p1', tick, tick % 4 === 0 ? ['p1Up'] : []);
+        lockstep.submit('p2', tick, []);
+        lockstep.submit('p3', tick, tick % 3 === 0 ? ['p2Down'] : []);
+      }
+      const tapeA = a.advance(tick);
+      const tapeB = b.advance(tick);
+      expect(tapeA).toBeDefined();
+      expect(tapeA).toEqual(tapeB);
+      tapes.push(tapeA ?? []);
+      simA.tick(tapeA ?? []);
+      simB.tick(tapeB ?? []);
+      if (tick % 10 === 0) {
+        expect(simA.hash()).toBe(simB.hash());
+      }
+    }
+    expect(tapes).toHaveLength(12);
+    expect(simA.hash()).toBe(simB.hash());
+  });
+
   it('soporta jugadores que llegan tarde y eliminar jugadores', () => {
     const lockstep = createLockstep({ players: ['p1'], localId: 'p1' });
     lockstep.addPlayer('p2', 3);

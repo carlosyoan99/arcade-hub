@@ -25,6 +25,11 @@ export class Room {
     /** @type {Map<string, {id:string,name:string,role:string,send:(m:object)=>void}>} */
     this.members = new Map();
     this.hostId = null;
+    /**
+     * Tick autoritativo de la sala (máximo relayado). Es la base que se envía
+     * en `peer-joined` para que nadie derive el ingreso de su reloj local.
+     */
+    this.currentTick = 0;
     /** @type {Map<number, Map<string, string>>} */
     this.hashes = new Map();
     /** @type {Set<number>} */
@@ -80,7 +85,7 @@ export class Room {
     client.role = role;
     this.members.set(client.id, client);
     if (this.hostId === null && role === 'player') this.hostId = client.id;
-    this.broadcast(peerJoined(client), client.id);
+    this.broadcast(peerJoined(client, this.currentTick), client.id);
     if (this.hostId === null) {
       // R1: todavía no hay host; no se puede emitir un `joined` válido.
       client.send(errorMessage('waiting-for-host', 'esperando a que se una un jugador'));
@@ -115,6 +120,9 @@ export class Room {
     if (client.role === 'spectator') {
       client.send(errorMessage('spectator-read-only', 'un espectador no envía inputs ni hashes'));
       return { ok: false, error: 'spectator-read-only' };
+    }
+    if (message.t === 'input' || message.t === 'hash') {
+      this.currentTick = Math.max(this.currentTick, message.tick);
     }
     if (message.t === 'input') {
       this.broadcast(relayedInput(client.id, message.tick, message.actions), client.id);

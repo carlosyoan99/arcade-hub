@@ -155,6 +155,31 @@ export function nextTheme(current: Theme): Theme {
 }
 
 /**
+ * URL del relay online: `?relay=host:puerto` (o `ws(s)://…`) gana; por defecto
+ * se usa el puerto v1 local. No toca el DOM para que sea comprobable aislada.
+ */
+export function onlineRelayUrl(search: string, hostname = '127.0.0.1'): string {
+  const query = search.includes('?') ? search.slice(search.indexOf('?') + 1) : search;
+  const relay = new URLSearchParams(query).get('relay');
+  const raw = relay !== null && relay.length > 0 ? relay : `ws://${hostname}:8787`;
+  return /^wss?:\/\//.test(raw) ? raw : `ws://${raw}`;
+}
+
+/** Fila legible del roster online (jugadores y espectadores). */
+export interface RosterMember {
+  readonly name: string;
+}
+
+export function formatRoster(
+  players: readonly RosterMember[],
+  spectators: readonly RosterMember[],
+): string {
+  const names = (members: readonly RosterMember[]): string =>
+    members.length === 0 ? '—' : members.map((member) => member.name).join(', ');
+  return `Jugadores: ${names(players)} · Espectadores: ${names(spectators)}`;
+}
+
+/**
  * Enlaces de teclado por juego. Cada entrada es una lista ordenada de
  * candidatos: se elige la primera acción registrada por el juego, de modo que
  * nunca se envía una acción que `ActionState` rechazaría.

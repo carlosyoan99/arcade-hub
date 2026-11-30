@@ -15,14 +15,12 @@ export const MESSAGE_RATE_LIMIT = 1000;
 export const MESSAGE_BURST_LIMIT = 5000;
 export const TICK_WINDOW_BACK = 2;
 export const TICK_WINDOW_AHEAD = 300;
+/** Margen extra para inputs: el lockstep publica en `currentTick + delay` (delay 3). */
+export const INPUT_DELAY_MARGIN = 3;
 export const DEFAULT_HEARTBEAT_MS = 30_000;
 
-function tickInWindow(previous, tick) {
-  return (
-    tick >= 0 &&
-    tick >= previous - TICK_WINDOW_BACK &&
-    tick <= previous + TICK_WINDOW_AHEAD
-  );
+function tickInWindow(previous, tick, back = TICK_WINDOW_BACK) {
+  return tick >= 0 && tick >= previous - back && tick <= previous + TICK_WINDOW_AHEAD;
 }
 
 export function createRealtimeServer(options = {}) {
@@ -33,6 +31,7 @@ export function createRealtimeServer(options = {}) {
   const messagesPerSecond = options.messagesPerSecond ?? MESSAGE_RATE_LIMIT;
   const burstLimit = options.burstLimit ?? MESSAGE_BURST_LIMIT;
   const heartbeatMs = options.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
+  const inputWindowBack = options.inputWindowBack ?? TICK_WINDOW_BACK + INPUT_DELAY_MARGIN;
   const wss = new WebSocketServer({ host, port, maxPayload });
 
   wss.on('connection', (socket) => {
@@ -136,14 +135,29 @@ export function createRealtimeServer(options = {}) {
             fail('bad-actions', `actions no puede superar ${MAX_ACTIONS_PER_INPUT} acciones`);
             return;
           }
-          if (!tickInWindow(lastTick, message.tick)) {
-            fail(
-              'bad-tick-window',
-              `tick fuera de ventana [${Math.max(0, lastTick - TICK_WINDOW_BACK)}, ${lastTick + TICK_WINDOW_AHEAD}]`,
-            );
-            return;
+          if (message.t === 'input') {
+            // Los inputs llegan fechados en `currentTick + delay` (2 o 3): el
+            // margen hacia atrás debe cubrir ese delay para no descartarlos.
+            if (!tickInWindow(lastTick, message.tick, inputWindowBack)) {
+              fail(
+                'bad-tick-window',
+                `tick fuera de ventana [${Math.max(0, lastTick - inputWindowBack)}, ${lastTick + TICK_WINDOW_AHEAD}]`,
+              );
+              return;
+            }
+            lastTick = Math.max(lastTick, message.tick);
+          } else {
+            // El hash se emite en el tick *corriente* de la simulación, no en
+            // el tick destino del input. Compararlo con `lastTick` (el último
+            // input de esta conexión) descarta hashes legítimos con delay 3.
+            // Se valida contra el tick de la sala, con margen hacia atrás
+            // completo: un hash atrasado solo se ignora en la comparación.
+            const upper = Math.max(client.room.currentTick, lastTick) + TICK_WINDOW_AHEAD;
+            if (message.tick < 0 || message.tick > upper) {
+              fail('bad-tick-window', `hash fuera de ventana [0, ${upper}]`);
+              return;
+            }
           }
-          lastTick = Math.max(lastTick, message.tick);
           const result = rooms.relay(client, message);
           if (!result.ok) fail(result.error, result.error);
           return;
