@@ -55,7 +55,7 @@ Wikipedia describe el equivalente clásico: con permadeath, al morir el jugador 
 ### 1.2 Unlocks y economía
 
 - **Unlocks** son flags booleanos y listas de IDs; la skill `save-systems.md` recomendó explícitamente migrar `completed_quests: []` → mapa de flags, y validates IDs en carga.
-- **Economía**: moneda blanda por run + contadores persistente; tablas ponderadas para recompensas (`procedural-gen.md`: `weighted_pick` con pesos relativos) y sistema de **pity/bolsa** para evitar rachas malas (`references/dungeon-generation.md`, citado por la skill).
+- **Economía**: moneda blanda por run + contadores persistentes; tablas ponderadas para recompensas (`procedural-gen.md`: `weighted_pick` con pesos relativos) y sistema de **pity/bolsa** para evitar rachas malas (`references/dungeon-generation.md`, citado por la skill).
 - **Auditoría**: un unlock es un dato con versión; nunca una referencia a un nodo, ni un ID que pueda desaparecer en un parche sin migración (`references/versioning-and-migration.md`: validar que los IDs de ítems/quests siguen existiendo, o descartarlos/sustituirlos, nunca crashear).
 - **Regla de integridad**: el perfil local **no es autoritativo** para modo online (`save-systems.md`, pitfalls). Solo el servidor decide recompensas compartidas.
 
@@ -115,7 +115,7 @@ La Wikipedia de *Live service game* define el modelo: juegos diseñados para rec
 
 | Dimensión | Qué exige hoy | Evidencia / soporte |
 | --- | --- | --- |
-| **Contenido** | Varios biomas/actos, jefes con fases, ramas opcionales, secretos,enciadas de vuelta; mezcla de autoría y generación | `level-design.md` ("generación da variedad, no ritmo autorado"); Wikipedia *Metroidvania*: Cave Story fue elogiado por lo que podía hacer **una sola persona** y revitalizó el 2D indie; Hollow Knight (2017), Ori and the Blind Forest (2015) y Blasphemous (2019) como ejemplos independientes modernos |
+| **Contenido** | Varios biomas/actos, jefes con fases, ramas opcionales, secretos y rutas de vuelta; mezcla de autoría y generación | `level-design.md` ("generación da variedad, no ritmo autorado"); Wikipedia *Metroidvania*: Cave Story fue elogiado por lo que podía hacer **una sola persona** y revitalizó el 2D indie; Hollow Knight (2017), Ori and the Blind Forest (2015) y Blasphemous (2019) como ejemplos independientes modernos |
 | **Sistemas** | Run+meta, unlock tree, economía, IA con FSM/árbol de conducta + A*, cámara con deadzone/look-ahead,audio adaptativo | `game-ai.md` (decidir/steer/path separados; A* admisible); `camera-systems.md`; `audio-design.md` + `references/adaptive-music.md` (capas verticales y re-secuenciación horizontal con transiciones en compás) |
 | **Pulido** | Feedback por capas, escalado por importancia, accesibilidad del juice | Wikipedia *Game feel*: Swink lo define como "control en tiempo real de objetos virtuales en un espacio simulado, con interacciones enfatizadas por pulido", y advierte que **no hay estándar industrial para medirlo**; `game-feel.md`: 5–8 respuestas en ~100 ms, trauma² para shake, hit-stop con temporizador en tiempo real |
 | **Tooling** | Blockout editable como datos, validador de critical path, corpus de saves/replays para regresiones, presupuestos de rendimiento en CI | `level-design.md` (flood-fill de gates), `procedural-gen.md` (validar conectividad antes de entregar el mapa), `references/versioning-and-migration.md` (corpus de saves reales de cada versión), `performance-optimization.md` (presupuesto 60 FPS = 16.67 ms, medir en build de release) |
@@ -145,7 +145,7 @@ La Wikipedia de *Live service game* define el modelo: juegos diseñados para rec
 | Teclas cableadas en la lógica | Bloquea rebinding, gamepad, táctil, IA y red | Acciones nombradas (`input-systems.md`) |
 | Lógica que dibuja y suena | Acopla simulación y presentación | Eventos de juice drenados por plugins (`game-feel.md`; regla 4 de `AGENTS.md`) |
 | Curvas de dificultad escritas dentro de `step()` | No son testeables ni compartibles | `progression` declarativo + `ctx.progression` (regla 3 de `AGENTS.md`) |
-| DDA visible/exploitable | Los jugadores lo engañan (Rollings y Adams vía Wikipedia *DDA*) | Oculto, lento y acotado;心理学 de la progresión visible por nivel |
+| DDA visible/exploitable | Los jugadores lo engañan (Rollings y Adams vía Wikipedia *DDA*) | Oculto, lento y acotado; legibilidad de la progresión visible por nivel |
 | Juice parejo en cada acción | Fatiga y nausea; oculta impactos reales | Juice por niveles de importancia + opción de reducir shake/flashing |
 | Contenido procedural sin validar | Salas inalcanzables y mapas repetitivos | Flood-fill de conectividad, bolsa de patrones, authoría para el ritmo |
 | Live-service agresivo | Coste continuo y cierres de servidores (Wikipedia *Live service*) | Temporadas ligeras, offline-first, cosmética |
@@ -157,7 +157,7 @@ La Wikipedia de *Live service game* define el modelo: juegos diseñados para rec
 3. **Juice basado en eventos**: `hit`, `score`, `levelUp`, `explode` alimentan audio/partículas sin ensuciar la simulación.
 4. **Dificultad legible por niveles + patrones con bolsa**: la columna vertebral arcade (subida de velocidad por puntos/oleadas) es justa y comprensible; solo hay que envolverla en un arco mayor.
 5. **Presupuesto de rendimiento y `step()` puro**: < 4 ms/tick y 60 FPS en móvil medio (doc v0); `performance-optimization.md` exige perfilar antes de optimizar y medir en build de release.
-6. **Récords por modo con `owner` humano/IA**: ya implementado en `progress-tracking.ts`; imprescindible paraleaderboards de daily seeds creíbles.
+6. **Récords por modo con `owner` humano/IA**: ya implementado en `progress-tracking.ts`; imprescindible para leaderboards de daily seeds creíbles.
 7. **Integridad de datos**: store con versión+validador+migración y cerebros con checksum: extensible a perfiles y replays.
 
 ---
@@ -211,10 +211,10 @@ La Wikipedia de *Live service game* define el modelo: juegos diseñados para rec
 
 | URL | Hallazgo citado |
 | --- | --- |
-| https://en.wikipedia.org/wiki/Roguelite | Redirige a *Roguelike* § Rogue-lites: run corto con victoria, permadeath/save como suspensión, eventos fijos, **daily challenges con seed predefinido y leaderboards**,ejemplos Hades/Slay the Spire/Vampire Survivors/Balatro |
+| https://en.wikipedia.org/wiki/Roguelite | Redirige a *Roguelike* § Rogue-lites: run corto con victoria, permadeath/save como suspensión, eventos fijos, **daily challenges con seed predefinido y leaderboards**; ejemplos Hades/Slay the Spire/Vampire Survivors/Balatro |
 | https://en.wikipedia.org/wiki/Metroidvania | Mapa interconectado con ability gates, backtracking y atajos; narrativa ambiental; Cave Story/Hollow Knight/Ori/Blasphemous |
 | https://en.wikipedia.org/wiki/Procedural_generation | Algoritmos + randomness para generar contenido; semilla única para contenido compartido (No Man's Sky); crítica por repetición/monotonía |
-| https://en.wikipedia.org/wiki/Level_design | Nivel = locale/stage/misión; World 1-1 enseña mecánicas; procesos iterados; niveles lineales o interconectados; hemoducción de secretos |
+| https://en.wikipedia.org/wiki/Level_design | Nivel = locale/stage/misión; World 1-1 enseña mecánicas; procesos iterados; niveles lineales o interconectados; salas ocultas que inducen la exploración |
 | https://en.wikipedia.org/wiki/Live_service_game | Definición de juego como servicio; season pass y battle pass; ARPU ~20×; coste de contenido continuo; Anthem y MultiVersus como advertencias |
 | https://en.wikipedia.org/wiki/Game_feel | Definición de Swink; seis áreas (input, response, context, polish, metaphor, rules); **sin métrica estándar**; coyote time como soporte al jugador |
 | https://en.wikipedia.org/wiki/Dynamic_difficulty_adjustment | Definición de DDA; parámetros ajustables; DDA vs cheating AI; el caso documentado de jugadores que juegan mal a propósito |
