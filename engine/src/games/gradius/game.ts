@@ -6,6 +6,7 @@ import { singlePlayerRules } from '../../game/rules.js';
 import type { CollisionService } from '../../sim/collision.js';
 
 /** Gradius — 7 sectores, medidor SPD/MSL/DBL/OPT/SHD y un jefe por sector. */
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const GRADIUS = {
   width: 880,
   height: 560,
@@ -665,11 +666,11 @@ export const gradiusGame = defineGame<GradiusState>({
     if (!ctx || typeof ctx.clearRect !== 'function') return;
     ctx.save();
     ctx.clearRect(0, 0, GRADIUS.width, GRADIUS.height);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, GRADIUS.width, GRADIUS.height);
 
     // Paralaje determinista a partir de los ticks del estado.
-    ctx.fillStyle = '#16233a';
+    ctx.fillStyle = ARCADE_PALETTE.line;
     for (let i = 0; i < 54; i++) {
       ctx.fillRect(
         (i * 149) % GRADIUS.width,
@@ -682,20 +683,23 @@ export const gradiusGame = defineGame<GradiusState>({
     ctx.lineWidth = 2;
     for (const enemy of state.enemies) {
       ctx.strokeStyle =
-        enemy.type === 'ship' ? '#5ef2ff' : enemy.type === 'diver' ? '#ff3fa4' : '#ffb347';
+        enemy.type === 'ship' ? ARCADE_PALETTE.cyan : enemy.type === 'diver' ? ARCADE_PALETTE.rose : ARCADE_PALETTE.points;
       ctx.beginPath();
       ctx.arc(enemy.x, enemy.y, enemy.r, 0, Math.PI * 2);
       ctx.stroke();
     }
     for (const pickup of state.pickups) {
-      ctx.fillStyle = '#ffd166';
+      ctx.shadowColor = ARCADE_PALETTE.points;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.fillRect(pickup.x - 5, pickup.y - 5, 10, 10);
     }
+    ctx.shadowBlur = 0;
     for (const bullet of state.bullets) {
-      ctx.fillStyle = bullet.missile ? '#ffb347' : '#ffd166';
+      ctx.fillStyle = bullet.missile ? ARCADE_PALETTE.points : ARCADE_PALETTE.points;
       ctx.fillRect(bullet.x - 2, bullet.y - 7, bullet.missile ? 5 : 4, 14);
     }
-    ctx.fillStyle = '#ff3fa4';
+    ctx.fillStyle = ARCADE_PALETTE.rose;
     for (const bullet of state.enemyBullets) {
       ctx.beginPath();
       ctx.arc(bullet.x, bullet.y, bullet.r, 0, Math.PI * 2);
@@ -707,7 +711,7 @@ export const gradiusGame = defineGame<GradiusState>({
       ctx.save();
       ctx.translate(boss.x, boss.y);
       ctx.rotate(boss.a);
-      ctx.strokeStyle = '#ff3fa4';
+      ctx.strokeStyle = ARCADE_PALETTE.rose;
       ctx.lineWidth = 3;
       ctx.beginPath();
       for (let i = 0; i < 8; i++) {
@@ -720,9 +724,9 @@ export const gradiusGame = defineGame<GradiusState>({
       ctx.closePath();
       ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = '#16233a';
+      ctx.fillStyle = ARCADE_PALETTE.line;
       ctx.fillRect(GRADIUS.width / 2 - 150, 8, 300, 6);
-      ctx.fillStyle = '#ff3fa4';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillRect(GRADIUS.width / 2 - 150, 8, 300 * (boss.hp / boss.maxHp), 6);
     }
 
@@ -732,7 +736,7 @@ export const gradiusGame = defineGame<GradiusState>({
     ctx.save();
     ctx.globalAlpha = blink;
     ctx.translate(player.x, player.y);
-    ctx.strokeStyle = player.shield ? '#ffd166' : '#5ef2ff';
+    ctx.strokeStyle = player.shield ? ARCADE_PALETTE.points : ARCADE_PALETTE.cyan;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, -13);
@@ -747,7 +751,7 @@ export const gradiusGame = defineGame<GradiusState>({
       ctx.stroke();
     }
     ctx.restore();
-    ctx.fillStyle = '#5ef2ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     for (let i = 0; i < player.options; i++) {
       const ox = player.x - 24 - i * 16;
       ctx.fillRect(ox - 5, player.y - 3, 10, 6);
@@ -756,17 +760,17 @@ export const gradiusGame = defineGame<GradiusState>({
     // Medidor de mejoras: 5 ranuras SPD/MSL/DBL/OPT/SHD.
     const labels = 'SPD MSL DBL OPT SHD'.split(' ');
     const active = [player.speed > 0, player.missile, player.double, player.options > 0, player.shield];
-    ctx.font = '11px monospace';
+    ctx.font = '11px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
     for (let i = 0; i < labels.length; i++) {
-      ctx.fillStyle = active[i] ? '#ffd166' : '#16233a';
+      ctx.fillStyle = active[i] ? ARCADE_PALETTE.points : ARCADE_PALETTE.line;
       ctx.fillRect(14 + i * 30, GRADIUS.height - 16, 24, 6);
       ctx.fillText(labels[i] ?? '', 14 + i * 30, GRADIUS.height - 21);
     }
 
     // Destello de fin de sector/jefe, sin partículas ni audio (ya los aporta el motor).
     if (state.bossOutro > 0 || state.clearTimer > 0) {
-      ctx.strokeStyle = '#ffd166';
+      ctx.strokeStyle = ARCADE_PALETTE.points;
       ctx.globalAlpha = 0.2 + 0.25 * Math.sin(state.ticks * 0.3);
       ctx.lineWidth = 4;
       ctx.strokeRect(4, 4, GRADIUS.width - 8, GRADIUS.height - 8);
@@ -774,22 +778,22 @@ export const gradiusGame = defineGame<GradiusState>({
     }
     if (state.introTimer > 0) {
       ctx.textAlign = 'center';
-      ctx.font = 'bold 26px monospace';
-      ctx.fillStyle = '#5ef2ff';
+      ctx.font = 'bold 26px "Press Start 2P", monospace';
+      ctx.fillStyle = ARCADE_PALETTE.cyan;
       ctx.fillText(`SECTOR ${state.stage}`, GRADIUS.width / 2, GRADIUS.height / 2);
     }
 
-    ctx.font = '16px monospace';
+    ctx.font = '16px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#5ef2ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`PTS ${state.score}`, 14, 24);
     ctx.fillText(`VIDAS ${state.lives}`, 14, 44);
     ctx.textAlign = 'right';
     ctx.fillText(`SECTOR ${state.stage}`, GRADIUS.width - 14, 24);
     if (state.paused || state.over || state.won) {
       ctx.textAlign = 'center';
-      ctx.font = 'bold 32px monospace';
-      ctx.fillStyle = '#ff3fa4';
+      ctx.font = 'bold 32px "Press Start 2P", monospace';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillText(state.won ? 'VICTORIA' : state.over ? 'FIN' : 'PAUSA', GRADIUS.width / 2, GRADIUS.height / 2);
     }
     ctx.restore();

@@ -1,7 +1,7 @@
 # Auditoría — HUB y estándar obligatorio por juego
 
 > 27-nov-2026 · **Documento histórico de solo lectura.** Describe el estado *antes* de las correcciones.
-> **Estado actual (28-nov-2026, `0.3.0-beta.0`):** los P0-01…P0-10 de la sección 4 están **cerrados** —letterbox con viewport por juego, fullscreen, 32 capturas reales generadas por el motor (dataURL en vitrina, no `assets/thumbs/`), 3 temas, reinicio, semilla por sesión, CSP/forced-colors y objetivos AA— con evidencia en `docs/informe-caracteristicas-juegos.md` §7 y en `e2e/hub.spec.js` (20/20). Las secciones 4-5 se conservan como registro del diagnóstico original; **no las leas como pendientes**. El estándar vigente está en `docs/estandar-juego-y-hub.md`.
+> **Estado actual (28-nov-2026, `0.3.1-beta.0`):** los P0-01…P0-10 de la sección 4 están **cerrados** —letterbox con viewport por juego, fullscreen, 32 capturas reales generadas por el motor (dataURL en vitrina, no `assets/thumbs/`), 3 temas, reinicio, semilla por sesión, CSP/forced-colors y objetivos AA— con evidencia en `docs/informe-caracteristicas-juegos.md` §7 y en `e2e/hub.spec.js` (20/20). Las secciones 4-5 se conservan como registro del diagnóstico original; **no las leas como pendientes**. El estándar vigente está en `docs/estandar-juego-y-hub.md`.
 
 ## Alcance, método y convenciones
 

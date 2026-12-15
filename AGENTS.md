@@ -4,7 +4,7 @@ Orientación rápida. Lee también `CLAUDE.md` (convenciones), `CONTRIBUTING.md`
 
 ## Dónde trabajar
 
-- **Activo:** `engine/` — TypeScript estricto, Vite, Vitest, plugins nativos; 32 juegos integrados y 334 tests en verde.
+- **Activo:** `engine/` — TypeScript estricto, Vite, Vitest, plugins nativos; 33 juegos integrados (32 arcade + GTA 2D) y suite Vitest en verde.
 - **Activo:** `server/` — salas WebSocket con lockstep determinista.
 - **Generado:** `index.html` y `assets/` en la raíz — salida de `npm run build:hub`; no editar a mano.
 - **Retirado:** el Arcade Hub legacy (`games/`, `shared/`, `asset/`, etc.) ya no está en el repo. Su referencia histórica vive en `docs/`.

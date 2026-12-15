@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Craft Arcade 2D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        /* Estilos personalizados para estética Arcade / Retro */
+        body {
+            font-family: 'Press Start 2P', monospace;
+            background-color: #0f172a;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            overflow: hidden;
+        }
+
+        .game-container {
+            position: relative;
+            width: 100%;
+            max-width: 960px;
+            height: 88vh;
+            max-height: 720px;
+            min-height: 480px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 0 6px #1e293b, 0 0 0 10px #ecc94b;
+            border-radius: 16px;
+            overflow: hidden;
+            background: #090d16;
+        }
+
+        /* Efecto sutil de líneas de monitor CRT */
+        .crt-overlay {
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                rgba(0, 0, 0, 0.16) 50%
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            cursor: crosshair;
+        }
+
+        /* Sombras de texto estilo retro */
+        .retro-text {
+            text-shadow: 3px 3px 0px #000, -1px -1px 0px #000, 1px -1px 0px #000, -1px 1px 0px #000, 1px 1px 0px #000;
+        }
+
+        .retro-text-sm {
+            text-shadow: 2px 2px 0px #000, -1px -1px 0px #000, 1px -1px 0px #000, -1px 1px 0px #000;
+        }
+
+        /* Botones estilo arcade */
+        .arcade-btn {
+            background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+            border: 4px solid #000;
+            box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.4), 0 6px 0 #000;
+            transition: transform 0.08s, box-shadow 0.08s;
+        }
+
+        .arcade-btn:active {
+            transform: translateY(4px);
+            box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 2px 0 #000;
+        }
+
+        .hud-btn {
+            background: rgba(15, 23, 42, 0.85);
+            border: 2px solid #475569;
+            box-shadow: 0 3px 0 #000;
+            transition: all 0.1s;
+        }
+
+        .hud-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #000;
+        }
+
+        /* Ranuras del inventario (Hotbar) estilo Minecraft */
+        .hotbar-slot {
+            background: rgba(30, 41, 59, 0.88);
+            border: 3px solid #64748b;
+            box-shadow: inset 2px 2px 0 #0f172a, inset -2px -2px 0 #94a3b8;
+            transition: transform 0.08s, border-color 0.08s;
+        }
+
+        .hotbar-slot.selected {
+            border-color: #facc15;
+            background: rgba(51, 65, 85, 0.96);
+            transform: translateY(-4px) scale(1.06);
+            box-shadow: 0 0 12px rgba(250, 204, 21, 0.6), inset 0 0 0 2px #fef08a;
+        }
+
+        /* Controles táctiles */
+        .touch-pad {
+            background: rgba(15, 23, 42, 0.72);
+            border: 3px solid #64748b;
+            box-shadow: 0 4px 0 #000;
+        }
+
+        .touch-pad:active, .touch-pad.active {
+            transform: translateY(3px);
+            background: rgba(51, 65, 85, 0.92);
+            border-color: #facc15;
+            box-shadow: 0 1px 0 #000;
+        }
+
+        @keyframes floatTitle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .animate-float {
+            animation: floatTitle 2.2s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-2 sm:p-4">
+
+    <!-- Contenedor Principal del Gabinete Arcade -->
+    <div id="gameWrapper" class="game-container flex flex-col">
+
+        <!-- Barra Superior HUD -->
+        <div class="w-full px-3 sm:px-4 py-2.5 flex flex-wrap justify-between items-center gap-2 z-20 bg-slate-950/90 border-b-2 border-slate-800 text-[9px] sm:text-[10px]">
+            <div class="flex items-center gap-2 sm:gap-3">
+                <span class="text-emerald-400 retro-text-sm hidden sm:inline">CRAFT 2D</span>
+                <!-- Indicador de Modo de Juego -->
+                <button id="modeToggleBtn" class="hud-btn px-2.5 py-1.5 rounded-lg text-yellow-300 hover:border-yellow-400 cursor-pointer" title="Cambiar modo (Tecla C)">
+                    MODO: SUPERVIVENCIA
+                </button>
+                <!-- Indicador de Acción Táctil / Móvil (Minar o Construir) -->
+                <button id="actionToggleBtn" class="hud-btn px-2.5 py-1.5 rounded-lg text-sky-300 hover:border-sky-400 cursor-pointer" title="Alternar Minar / Construir (Tecla E)">
+                    ⛏️ MINAR
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <!-- Coordenadas y Hora -->
+                <span id="hudClock" class="text-amber-200 hidden md:inline mr-1">☀️ DÍA</span>
+                <!-- Regenerar Mundo -->
+                <button id="regenBtn" class="hud-btn px-2.5 py-1.5 rounded-lg text-slate-200 hover:border-emerald-400 cursor-pointer" title="Nuevo Mundo (Tecla R)">
+                    🌍 NUEVO
+                </button>
+                <!-- Silenciar Audio -->
+                <button id="soundToggle" class="hud-btn px-2.5 py-1.5 rounded-lg text-white cursor-pointer" title="Activar/Desactivar sonido">
+                    🔊
+                </button>
+            </div>
+        </div>
+
+        <!-- Área Principal del Mundo (Canvas) -->
+        <div class="relative flex-1 w-full overflow-hidden">
+            <canvas id="gameCanvas"></canvas>
+            <div class="crt-overlay absolute inset-0 z-10"></div>
+
+            <!-- Toast / Notificación rápida -->
+            <div id="toastMsg" class="absolute top-4 left-1/2 -translate-x-1/2 bg-slate-950/90 border-2 border-yellow-400 text-yellow-300 text-[9px] sm:text-[10px] px-4 py-2 rounded-xl z-20 pointer-events-none opacity-0 transition-opacity duration-200 retro-text-sm">
+                MODO CREATIVO ACTIVADO
+            </div>
+
+            <!-- Barra Rápida (Hotbar) Inferior -->
+            <div id="hotbarContainer" class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5">
+                <div id="selectedBlockName" class="bg-slate-950/80 text-white text-[8px] sm:text-[9px] px-2.5 py-1 rounded-md border border-slate-700 retro-text-sm">
+                    TIERRA
+                </div>
+                <div id="hotbar" class="flex gap-1.5 sm:gap-2 bg-slate-950/75 p-1.5 rounded-xl border-2 border-slate-700 backdrop-blur-xs">
+                    <!-- Slots generados dinámicamente por JS -->
+                </div>
+            </div>
+
+            <!-- Controles Táctiles Flotantes (Izquierda: Movimiento, Derecha: Salto) -->
+            <div id="mobileControls" class="md:hidden absolute bottom-20 inset-x-3 flex justify-between items-end z-20 pointer-events-none">
+                <div class="flex gap-2 pointer-events-auto">
+                    <button id="btnLeft" class="touch-pad text-white text-sm w-12 h-12 rounded-xl flex items-center justify-center active:scale-95" aria-label="Izquierda">◀</button>
+                    <button id="btnRight" class="touch-pad text-white text-sm w-12 h-12 rounded-xl flex items-center justify-center active:scale-95" aria-label="Derecha">▶</button>
+                </div>
+                <button id="btnJump" class="touch-pad text-emerald-300 text-sm w-14 h-12 rounded-xl flex items-center justify-center pointer-events-auto active:scale-95" aria-label="Saltar">▲</button>
+            </div>
+
+            <!-- Pantalla de Inicio Superpuesta -->
+            <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-between py-8 px-5 z-30 bg-slate-950/75 backdrop-blur-[2px]">
+                <div class="text-center mt-2">
+                    <div class="inline-block bg-emerald-500/20 border-2 border-emerald-400 text-emerald-300 text-[8px] px-3 py-1 rounded-full mb-3">
+                        EDICIÓN SANDBOX ARCADE
+                    </div>
+                    <h1 class="text-emerald-400 text-2xl sm:text-4xl leading-snug retro-text animate-float">
+                        CRAFT<br><span class="text-yellow-300">ARCADE 2D</span>
+                    </h1>
+                </div>
+
+                <!-- Guía Rápida de Controles -->
+                <div class="bg-slate-900/95 border-2 border-slate-700 rounded-2xl p-4 sm:p-5 w-full max-w-md flex flex-col gap-2.5 text-[9px] sm:text-[10px] text-slate-200">
+                    <p class="text-center text-yellow-300 border-b border-slate-700 pb-2 mb-1">GUÍA DE EXPLORACIÓN</p>
+                    <div class="flex justify-between">
+                        <span class="text-emerald-400">MOVER / SALTAR:</span>
+                        <span>W A S D / FLECHAS</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-sky-400">MINAR BLOQUE:</span>
+                        <span>CLIC IZQ. (O MANTENER)</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-amber-400">COLOCAR BLOQUE:</span>
+                        <span>CLIC DER. / TECLA E</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-fuchsia-400">INVENTARIO:</span>
+                        <span>TECLAS 1-7 / RUEDA</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-rose-400">CREATIVO / NUEVO:</span>
+                        <span>TECLA C / TECLA R</span>
+                    </div>
+                </div>
+
+                <button id="startBtn" class="arcade-btn text-white text-xs sm:text-sm px-8 py-4 rounded-xl cursor-pointer uppercase tracking-wider">
+                    Explorar Mundo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. CONFIGURACIÓN GENERAL Y REFERENCIAS UI
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const startScreen = document.getElementById('startScreen');
+        const startBtn = document.getElementById('startBtn');
+        const modeToggleBtn = document.getElementById('modeToggleBtn');
+        const actionToggleBtn = document.getElementById('actionToggleBtn');
+        const regenBtn = document.getElementById('regenBtn');
+        const soundToggle = document.getElementById('soundToggle');
+        const hudClock = document.getElementById('hudClock');
+        const hotbarEl = document.getElementById('hotbar');
+        const selectedBlockNameEl = document.getElementById('selectedBlockName');
+        const toastMsg = document.getElementById('toastMsg');
+
+        // Dimensiones del mundo (en bloques)
+        const TILE_SIZE = 32;
+        const WORLD_COLS = 140;
+        const WORLD_ROWS = 64;
+        const REACH_DISTANCE = 4.6 * TILE_SIZE;
+
+        // Estados de juego
+        let gameStarted = false;
+        let isCreative = false;
+        let primaryAction = 'mine'; // 'mine' o 'build' (útil para táctil o ratón de 1 botón)
+        let worldTime = 0.15; // 0.0 a 1.0 (0.0 - 0.5 día, 0.5 - 1.0 noche)
+
+        // ==========================================
+        // 2. DEFINICIÓN DE BLOQUES Y TEXTURAS PROCEDURALES
+        // ==========================================
+        const BLOCK = {
+            AIR: 0,
+            GRASS: 1,
+            DIRT: 2,
+            STONE: 3,
+            WOOD: 4,
+            LEAVES: 5,
+            GOLD: 6,
+            DIAMOND: 7,
+            BEDROCK: 8
+        };
+
+        const BLOCK_META = {
+            [BLOCK.GRASS]:   { name: 'CÉSPED',    hardness: 0.45, color: '#4ade80', drop: BLOCK.DIRT,    hotbar: true },
+            [BLOCK.DIRT]:    { name: 'TIERRA',    hardness: 0.40, color: '#92400e', drop: BLOCK.DIRT,    hotbar: true },
+            [BLOCK.STONE]:   { name: 'PIEDRA',    hardness: 0.85, color: '#94a3b8', drop: BLOCK.STONE,   hotbar: true },
+            [BLOCK.WOOD]:    { name: 'MADERA',    hardness: 0.65, color: '#b45309', drop: BLOCK.WOOD,    hotbar: true },
+            [BLOCK.LEAVES]:  { name: 'HOJAS',     hardness: 0.22, color: '#22c55e', drop: BLOCK.LEAVES,  hotbar: true },
+            [BLOCK.GOLD]:    { name: 'ORO',       hardness: 1.15, color: '#facc15', drop: BLOCK.GOLD,    hotbar: true },
+            [BLOCK.DIAMOND]: { name: 'DIAMANTE',  hardness: 1.45, color: '#38bdf8', drop: BLOCK.DIAMOND, hotbar: true },
+            [BLOCK.BEDROCK]: { name: 'BEDROCK',   hardness: Infinity, color: '#1e293b', drop: null,  hotbar: false }
+        };
+
+        // Orden de los 7 bloques en la barra rápida
+        const HOTBAR_BLOCKS = [
+            BLOCK.DIRT,
+            BLOCK.GRASS,
+            BLOCK.STONE,
+            BLOCK.WOOD,
+            BLOCK.LEAVES,
+            BLOCK.GOLD,
+            BLOCK.DIAMOND
+        ];
+
+        // Inventario inicial en modo Supervivencia
+        let inventory = {
+            [BLOCK.DIRT]: 12,
+            [BLOCK.GRASS]: 4,
+            [BLOCK.STONE]: 6,
+            [BLOCK.WOOD]: 8,
+            [BLOCK.LEAVES]: 4,
+            [BLOCK.GOLD]: 0,
+            [BLOCK.DIAMOND]: 0
+        };
+        let selectedSlot = 0;
+
+        // Generador de Sprites Pixel-Art 16x16 en memoria para cada bloque
+        const blockTextures = {};
+        const blockIconsDataURL = {};
+
+        function generatePixelTextures() {
+            const size = 16;
+
+            function makeCanvas(drawFn) {
+                const c = document.createElement('canvas');
+                c.width = size;
+                c.height = size;
+                const g = c.getContext('2d');
+                drawFn(g, size);
+                return c;
+            }
+
+            // Pseudo-aleatorio determinista para textura pixelada limpia
+            function hash(x, y, seed = 1) {
+                const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
+                return n - Math.floor(n);
+            }
+
+            // 1. TIERRA
+            blockTextures[BLOCK.DIRT] = makeCanvas((g, s) => {
+                g.fillStyle = '#78350f';
+                g.fillRect(0, 0, s, s);
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const r = hash(x, y, 1);
+                        if (r < 0.25) { g.fillStyle = '#92400e'; g.fillRect(x, y, 1, 1); }
+                        else if (r > 0.82) { g.fillStyle = '#451a03'; g.fillRect(x, y, 1, 1); }
+                        else if (r > 0.74) { g.fillStyle = '#a16207'; g.fillRect(x, y, 1, 1); }
+                    }
+                }
+            });
+
+            // 2. CÉSPED
+            blockTextures[BLOCK.GRASS] = makeCanvas((g, s) => {
+                g.drawImage(blockTextures[BLOCK.DIRT], 0, 0);
+                // Capa superior verde vibrante
+                g.fillStyle = '#22c55e';
+                g.fillRect(0, 0, s, 4);
+                g.fillStyle = '#4ade80';
+                g.fillRect(0, 0, s, 2);
+                for (let x = 0; x < s; x++) {
+                    const drop = 3 + Math.floor(hash(x, 0, 2) * 4);
+                    g.fillStyle = hash(x, 1, 2) > 0.4 ? '#16a34a' : '#22c55e';
+                    g.fillRect(x, 3, 1, drop - 2);
+                }
+            });
+
+            // 3. PIEDRA
+            blockTextures[BLOCK.STONE] = makeCanvas((g, s) => {
+                g.fillStyle = '#64748b';
+                g.fillRect(0, 0, s, s);
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const r = hash(x, y, 3);
+                        if (r < 0.25) { g.fillStyle = '#94a3b8'; g.fillRect(x, y, 1, 1); }
+                        else if (r > 0.75) { g.fillStyle = '#475569'; g.fillRect(x, y, 1, 1); }
+                    }
+                }
+                // Grietas sutiles de roca
+                g.fillStyle = '#334155';
+                g.fillRect(3, 5, 4, 1);
+                g.fillRect(9, 11, 5, 1);
+            });
+
+            // 4. MADERA (Tronco)
+            blockTextures[BLOCK.WOOD] = makeCanvas((g, s) => {
+                g.fillStyle = '#78350f';
+                g.fillRect(0, 0, s, s);
+                for (let x = 0; x < s; x += 2) {
+                    g.fillStyle = x % 4 === 0 ? '#92400e' : '#451a03';
+                    g.fillRect(x, 0, 1, s);
+                }
+                g.fillStyle = '#b45309';
+                g.fillRect(4, 3, 1, 6);
+                g.fillRect(11, 7, 1, 7);
+            });
+
+            // 5. HOJAS
+            blockTextures[BLOCK.LEAVES] = makeCanvas((g, s) => {
+                g.fillStyle = '#15803d';
+                g.fillRect(0, 0, s, s);
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const r = hash(x, y, 5);
+                        if (r < 0.35) { g.fillStyle = '#22c55e'; g.fillRect(x, y, 1, 1); }
+                        else if (r > 0.78) { g.fillStyle = '#052e16'; g.fillRect(x, y, 1, 1); }
+                        else if (r > 0.65) { g.fillStyle = '#4ade80'; g.fillRect(x, y, 1, 1); }
+                    }
+                }
+            });
+
+            // 6. VETA DE ORO
+            blockTextures[BLOCK.GOLD] = makeCanvas((g, s) => {
+                g.drawImage(blockTextures[BLOCK.STONE], 0, 0);
+                const nuggets = [[3,3],[4,3],[3,4],[10,5],[11,5],[11,6],[5,11],[6,11],[6,12],[11,12]];
+                nuggets.forEach(([nx, ny]) => {
+                    g.fillStyle = '#facc15';
+                    g.fillRect(nx, ny, 1, 1);
+                    g.fillStyle = '#fef08a';
+                    g.fillRect(nx, ny - 1, 1, 1);
+                });
+            });
+
+            // 7. VETA DE DIAMANTE
+            blockTextures[BLOCK.DIAMOND] = makeCanvas((g, s) => {
+                g.drawImage(blockTextures[BLOCK.STONE], 0, 0);
+                const gems = [[4,4],[5,4],[4,5],[11,4],[11,5],[7,10],[8,10],[7,11],[8,11],[3,12]];
+                gems.forEach(([gx, gy]) => {
+                    g.fillStyle = '#0284c7';
+                    g.fillRect(gx, gy, 1, 1);
+                    g.fillStyle = '#7dd3fc';
+                    g.fillRect(gx, gy - 1, 1, 1);
+                });
+            });
+
+            // 8. BEDROCK (Roca Madre Irrompible)
+            blockTextures[BLOCK.BEDROCK] = makeCanvas((g, s) => {
+                g.fillStyle = '#0f172a';
+                g.fillRect(0, 0, s, s);
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const r = hash(x, y, 8);
+                        if (r < 0.35) { g.fillStyle = '#334155'; g.fillRect(x, y, 1, 1); }
+                        else if (r > 0.7) { g.fillStyle = '#020617'; g.fillRect(x, y, 1, 1); }
+                    }
+                }
+            });
+
+            // Exportar DataURLs para los iconos nítidos del Hotbar
+            HOTBAR_BLOCKS.forEach(id => {
+                blockIconsDataURL[id] = blockTextures[id].toDataURL();
+            });
+        }
+
+        // ==========================================
+        // 3. SINTETIZADOR DE SONIDO RETRO (Web Audio API)
+        // ==========================================
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                const now = audioCtx.currentTime;
+
+                if (type === 'dig') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(160 + Math.random() * 60, now);
+                    osc.frequency.exponentialRampToValueAtTime(75, now + 0.06);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+                    osc.start(now);
+                    osc.stop(now + 0.06);
+                } else if (type === 'break') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(65, now + 0.14);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+                    osc.start(now);
+                    osc.stop(now + 0.14);
+                } else if (type === 'place') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(520, now + 0.08);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'jump') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(190, now);
+                    osc.frequency.exponentialRampToValueAtTime(390, now + 0.11);
+                    gain.gain.setValueAtTime(0.11, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.11);
+                    osc.start(now);
+                    osc.stop(now + 0.11);
+                } else if (type === 'pickup') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(660, now);
+                    osc.frequency.setValueAtTime(990, now + 0.05);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                }
+            } catch (e) {
+                // Ignorar restricciones de audio del navegador
+            }
+        }
+
+        // ==========================================
+        // 4. GENERACIÓN PROCEDURAL DEL MUNDO 2D
+        // ==========================================
+        let world = [];
+        let clouds = [];
+        let stars = [];
+
+        function generateWorld() {
+            world = Array.from({ length: WORLD_ROWS }, () => Array(WORLD_COLS).fill(BLOCK.AIR));
+
+            // Semilla aleatoria para el terreno
+            const seed1 = Math.random() * 100;
+            const seed2 = Math.random() * 100;
+            const surfaceHeights = [];
+
+            for (let x = 0; x < WORLD_COLS; x++) {
+                // Combinación de ondas senoidales para colinas y valles naturales
+                const hill = Math.sin(x * 0.09 + seed1) * 4.5 + Math.cos(x * 0.04 + seed2) * 3.5;
+                const surfaceY = Math.floor(24 + hill);
+                surfaceHeights[x] = surfaceY;
+
+                for (let y = surfaceY; y < WORLD_ROWS; y++) {
+                    if (y === WORLD_ROWS - 1) {
+                        world[y][x] = BLOCK.BEDROCK;
+                    } else if (y === surfaceY) {
+                        world[y][x] = BLOCK.GRASS;
+                    } else if (y < surfaceY + 4 + Math.floor(Math.random() * 2)) {
+                        world[y][x] = BLOCK.DIRT;
+                    } else {
+                        // Capa subterránea de piedra con minerales
+                        const depth = y - surfaceY;
+                        const oreRoll = Math.random();
+                        if (depth > 18 && oreRoll < 0.022) {
+                            world[y][x] = BLOCK.DIAMOND;
+                        } else if (depth > 9 && oreRoll < 0.045) {
+                            world[y][x] = BLOCK.GOLD;
+                        } else {
+                            world[y][x] = BLOCK.STONE;
+                        }
+                    }
+                }
+            }
+
+            // Excavación de pequeñas cuevas subterráneas
+            for (let c = 0; c < 18; c++) {
+                let cx = 8 + Math.floor(Math.random() * (WORLD_COLS - 16));
+                let cy = 34 + Math.floor(Math.random() * (WORLD_ROWS - 40));
+                const length = 8 + Math.floor(Math.random() * 14);
+                for (let step = 0; step < length; step++) {
+                    for (let dy = -1; dy <= 1; dy++) {
+                        for (let dx = -1; dx <= 1; dx++) {
+                            const ny = cy + dy;
+                            const nx = cx + dx;
+                            if (ny > 0 && ny < WORLD_ROWS - 2 && nx > 0 && nx < WORLD_COLS - 1) {
+                                if (world[ny][nx] !== BLOCK.GRASS) {
+                                    world[ny][nx] = BLOCK.AIR;
+                                }
+                            }
+                        }
+                    }
+                    cx += Math.floor(Math.random() * 3) - 1;
+                    cy += Math.floor(Math.random() * 3) - 1;
+                }
+            }
+
+            // Generación de árboles pixel-art en la superficie
+            for (let x = 5; x < WORLD_COLS - 5; x++) {
+                // Evitar árboles justo en el punto de aparición central
+                if (Math.abs(x - Math.floor(WORLD_COLS / 2)) < 4) continue;
+
+                if (Math.random() < 0.14) {
+                    const groundY = surfaceHeights[x];
+                    const trunkHeight = 4 + Math.floor(Math.random() * 2);
+
+                    // Tronco
+                    for (let h = 1; h <= trunkHeight; h++) {
+                        if (groundY - h >= 2) {
+                            world[groundY - h][x] = BLOCK.WOOD;
+                        }
+                    }
+
+                    // Copa de hojas
+                    const topY = groundY - trunkHeight;
+                    for (let ly = topY - 2; ly <= topY; ly++) {
+                        const radius = ly === topY - 2 ? 1 : 2;
+                        for (let lx = x - radius; lx <= x + radius; lx++) {
+                            if (ly >= 1 && lx >= 1 && lx < WORLD_COLS - 1) {
+                                if (world[ly][lx] === BLOCK.AIR) {
+                                    world[ly][lx] = BLOCK.LEAVES;
+                                }
+                            }
+                        }
+                    }
+                    x += 4; // Separación mínima entre árboles
+                }
+            }
+
+            // Nubes y estrellas del cielo
+            clouds = Array.from({ length: 16 }, () => ({
+                x: Math.random() * WORLD_COLS * TILE_SIZE,
+                y: 40 + Math.random() * 220,
+                w: 70 + Math.random() * 90,
+                speed: 0.15 + Math.random() * 0.2
+            }));
+
+            stars = Array.from({ length: 70 }, () => ({
+                x: Math.random(),
+                y: Math.random() * 0.65,
+                size: Math.random() < 0.7 ? 2 : 3
+            }));
+
+            // Posicionar al jugador en el centro del mundo sobre la superficie
+            const spawnCol = Math.floor(WORLD_COLS / 2);
+            const spawnRow = surfaceHeights[spawnCol] - 2;
+            player.x = spawnCol * TILE_SIZE + TILE_SIZE / 2;
+            player.y = spawnRow * TILE_SIZE;
+            player.vx = 0;
+            player.vy = 0;
+        }
+
+        // ==========================================
+        // 5. JUGADOR PIXEL-ART Y FÍSICAS DE PLATAFORMA
+        // ==========================================
+        const player = {
+            x: 0,
+            y: 0,
+            w: 20,
+            h: 46, // ~1.45 bloques de alto
+            vx: 0,
+            vy: 0,
+            speed: 3.6,
+            jumpForce: -8.8,
+            onGround: false,
+            facing: 1, // 1 derecha, -1 izquierda
+            walkCycle: 0,
+            swingAngle: 0,
+
+            update(dt) {
+                // Movimiento horizontal
+                let moveDir = 0;
+                if (keys.left) moveDir -= 1;
+                if (keys.right) moveDir += 1;
+
+                this.vx = moveDir * this.speed;
+                if (moveDir !== 0) {
+                    this.facing = moveDir;
+                    if (this.onGround) {
+                        this.walkCycle += 0.25 * dt;
+                    }
+                } else {
+                    this.walkCycle = 0;
+                }
+
+                // Orientar vista hacia el cursor si está activo
+                if (mouse.inside) {
+                    const worldMouseX = mouse.x + camera.x;
+                    this.facing = worldMouseX >= this.x ? 1 : -1;
+                }
+
+                // Salto
+                if (keys.up && this.onGround) {
+                    this.vy = this.jumpForce;
+                    this.onGround = false;
+                    playSound('jump');
+                }
+
+                // Gravedad
+                this.vy += 0.44 * dt;
+                if (this.vy > 13) this.vy = 13;
+
+                // Colisiones eje X
+                this.x += this.vx * dt;
+                this.resolveCollisionsX();
+
+                // Colisiones eje Y
+                this.y += this.vy * dt;
+                this.onGround = false;
+                this.resolveCollisionsY();
+
+                // Límites del mapa
+                const halfW = this.w / 2;
+                if (this.x < halfW) this.x = halfW;
+                if (this.x > WORLD_COLS * TILE_SIZE - halfW) this.x = WORLD_COLS * TILE_SIZE - halfW;
+
+                // Animación del brazo al minar o construir
+                if (miningState.active) {
+                    this.swingAngle = Math.sin(Date.now() * 0.025) * 0.9;
+                } else if (this.swingAngle > 0.05) {
+                    this.swingAngle *= 0.75;
+                } else {
+                    this.swingAngle = 0;
+                }
+            },
+
+            resolveCollisionsX() {
+                const left = Math.floor((this.x - this.w / 2) / TILE_SIZE);
+                const right = Math.floor((this.x + this.w / 2 - 0.01) / TILE_SIZE);
+                const top = Math.floor((this.y - this.h) / TILE_SIZE);
+                const bottom = Math.floor((this.y - 0.01) / TILE_SIZE);
+
+                for (let r = top; r <= bottom; r++) {
+                    for (let c = left; c <= right; c++) {
+                        if (isSolid(c, r)) {
+                            if (this.vx > 0) {
+                                this.x = c * TILE_SIZE - this.w / 2;
+                            } else if (this.vx < 0) {
+                                this.x = (c + 1) * TILE_SIZE + this.w / 2;
+                            }
+                            this.vx = 0;
+                        }
+                    }
+                }
+            },
+
+            resolveCollisionsY() {
+                const left = Math.floor((this.x - this.w / 2 + 1) / TILE_SIZE);
+                const right = Math.floor((this.x + this.w / 2 - 1.01) / TILE_SIZE);
+                const top = Math.floor((this.y - this.h) / TILE_SIZE);
+                const bottom = Math.floor((this.y - 0.01) / TILE_SIZE);
+
+                for (let r = top; r <= bottom; r++) {
+                    for (let c = left; c <= right; c++) {
+                        if (isSolid(c, r)) {
+                            if (this.vy > 0) {
+                                this.y = r * TILE_SIZE;
+                                this.vy = 0;
+                                this.onGround = true;
+                            } else if (this.vy < 0) {
+                                this.y = (r + 1) * TILE_SIZE + this.h;
+                                this.vy = 0;
+                            }
+                        }
+                    }
+                }
+            },
+
+            draw(ctx) {
+                const px = Math.round(this.x - camera.x);
+                const py = Math.round(this.y - camera.y);
+
+                ctx.save();
+                ctx.translate(px, py);
+                ctx.scale(this.facing, 1);
+
+                const legSwing = Math.sin(this.walkCycle) * 5;
+
+                // Pierna trasera (Pantalón índigo)
+                ctx.fillStyle = '#312e81';
+                ctx.fillRect(-4 - legSwing, -18, 8, 18);
+
+                // Pierna delantera
+                ctx.fillStyle = '#4338ca';
+                ctx.fillRect(-4 + legSwing, -18, 8, 18);
+
+                // Torso (Camiseta turquesa estilo Steve)
+                ctx.fillStyle = '#06b6d4';
+                ctx.fillRect(-6, -34, 12, 16);
+
+                // Cabeza
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(-7, -48, 14, 14);
+
+                // Cabello pixel-art
+                ctx.fillStyle = '#451a03';
+                ctx.fillRect(-7, -48, 14, 4);
+                ctx.fillRect(-7, -44, 4, 4);
+
+                // Ojo
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(2, -42, 4, 3);
+                ctx.fillStyle = '#1e1b4b';
+                ctx.fillRect(4, -42, 2, 3);
+
+                // Brazo y herramienta / bloque equipado
+                ctx.save();
+                ctx.translate(0, -31);
+                ctx.rotate(-this.swingAngle - legSwing * 0.08);
+
+                // Brazo
+                ctx.fillStyle = '#d97706';
+                ctx.fillRect(-3, 0, 6, 13);
+
+                // Mini bloque o pico en la mano
+                const activeBlock = HOTBAR_BLOCKS[selectedSlot];
+                if (primaryAction === 'build' || isCreative) {
+                    ctx.drawImage(blockTextures[activeBlock], 2, 8, 10, 10);
+                } else {
+                    // Pico retro pixel-art
+                    ctx.fillStyle = '#78350f';
+                    ctx.fillRect(2, 10, 12, 3);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fillRect(11, 5, 3, 13);
+                }
+
+                ctx.restore();
+                ctx.restore();
+            }
+        };
+
+        function isSolid(col, row) {
+            if (col < 0 || col >= WORLD_COLS || row < 0 || row >= WORLD_ROWS) return true;
+            return world[row][col] !== BLOCK.AIR;
+        }
+
+        // ==========================================
+        // 6. MINERÍA, CONSTRUCCIÓN Y PARTÍCULAS
+        // ==========================================
+        const miningState = {
+            active: false,
+            col: -1,
+            row: -1,
+            progress: 0
+        };
+
+        let particles = [];
+        let floatingDrops = [];
+
+        function spawnBlockParticles(col, row, blockType, count = 10) {
+            const meta = BLOCK_META[blockType];
+            if (!meta) return;
+            const cx = col * TILE_SIZE + TILE_SIZE / 2;
+            const cy = row * TILE_SIZE + TILE_SIZE / 2;
+
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: cx + (Math.random() - 0.5) * 20,
+                    y: cy + (Math.random() - 0.5) * 20,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: -1.5 - Math.random() * 3,
+                    size: 3 + Math.random() * 3,
+                    color: meta.color,
+                    life: 24 + Math.random() * 12
+                });
+            }
+        }
+
+        function getTargetCell() {
+            const worldX = mouse.x + camera.x;
+            const worldY = mouse.y + camera.y;
+            const col = Math.floor(worldX / TILE_SIZE);
+            const row = Math.floor(worldY / TILE_SIZE);
+
+            if (col < 0 || col >= WORLD_COLS || row < 0 || row >= WORLD_ROWS) {
+                return { valid: false, col, row, inRange: false };
+            }
+
+            const cellCenterX = col * TILE_SIZE + TILE_SIZE / 2;
+            const cellCenterY = row * TILE_SIZE + TILE_SIZE / 2;
+            const playerCenterX = player.x;
+            const playerCenterY = player.y - player.h / 2;
+
+            const dist = Math.hypot(cellCenterX - playerCenterX, cellCenterY - playerCenterY);
+            const inRange = dist <= REACH_DISTANCE;
+
+            return { valid: true, col, row, inRange };
+        }
+
+        function cellOverlapsPlayer(col, row) {
+            const tileLeft = col * TILE_SIZE;
+            const tileRight = tileLeft + TILE_SIZE;
+            const tileTop = row * TILE_SIZE;
+            const tileBottom = tileTop + TILE_SIZE;
+
+            const pLeft = player.x - player.w / 2 + 2;
+            const pRight = player.x + player.w / 2 - 2;
+            const pTop = player.y - player.h + 2;
+            const pBottom = player.y - 2;
+
+            return pLeft < tileRight && pRight > tileLeft && pTop < tileBottom && pBottom > tileTop;
+        }
+
+        function hasAdjacentBlock(col, row) {
+            const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+            return dirs.some(([dx, dy]) => {
+                const nc = col + dx;
+                const nr = row + dy;
+                return nc >= 0 && nc < WORLD_COLS && nr >= 0 && nr < WORLD_ROWS && world[nr][nc] !== BLOCK.AIR;
+            });
+        }
+
+        function tryPlaceBlock(col, row) {
+            if (world[row][col] !== BLOCK.AIR) return;
+            if (cellOverlapsPlayer(col, row)) return;
+            if (!hasAdjacentBlock(col, row)) return;
+
+            const blockToPlace = HOTBAR_BLOCKS[selectedSlot];
+            if (!isCreative && inventory[blockToPlace] <= 0) {
+                showToast('SIN RECURSOS DE ' + BLOCK_META[blockToPlace].name);
+                return;
+            }
+
+            world[row][col] = blockToPlace;
+            if (!isCreative) {
+                inventory[blockToPlace]--;
+                renderHotbar();
+            }
+
+            player.swingAngle = 0.85;
+            spawnBlockParticles(col, row, blockToPlace, 6);
+            playSound('place');
+        }
+
+        function updateMiningAndParticles(dt) {
+            // Proceso de minería continua mientras se mantiene pulsado
+            if (gameStarted && mouse.down && (mouse.button === 0 && primaryAction === 'mine')) {
+                const target = getTargetCell();
+                if (target.valid && target.inRange) {
+                    const blockId = world[target.row][target.col];
+                    if (blockId !== BLOCK.AIR && blockId !== BLOCK.BEDROCK) {
+                        miningState.active = true;
+                        if (miningState.col !== target.col || miningState.row !== target.row) {
+                            miningState.col = target.col;
+                            miningState.row = target.row;
+                            miningState.progress = 0;
+                        }
+
+                        const hardness = BLOCK_META[blockId].hardness;
+                        const mineSpeed = isCreative ? 0.35 : (0.018 / hardness);
+                        miningState.progress += mineSpeed * dt;
+
+                        if (Math.random() < 0.28) {
+                            spawnBlockParticles(target.col, target.row, blockId, 2);
+                            playSound('dig');
+                        }
+
+                        if (miningState.progress >= 1) {
+                            // Bloque roto
+                            const dropId = BLOCK_META[blockId].drop;
+                            world[target.row][target.col] = BLOCK.AIR;
+                            spawnBlockParticles(target.col, target.row, blockId, 14);
+                            playSound('break');
+
+                            if (dropId && !isCreative) {
+                                floatingDrops.push({
+                                    x: target.col * TILE_SIZE + TILE_SIZE / 2,
+                                    y: target.row * TILE_SIZE + TILE_SIZE / 2,
+                                    vy: -2.5,
+                                    blockId: dropId,
+                                    bobOffset: Math.random() * Math.PI * 2
+                                });
+                            }
+
+                            miningState.progress = 0;
+                            miningState.active = false;
+                        }
+                    } else {
+                        miningState.active = false;
+                        miningState.progress = 0;
+                    }
+                } else {
+                    miningState.active = false;
+                    miningState.progress = 0;
+                }
+            } else {
+                miningState.active = false;
+                miningState.progress = 0;
+            }
+
+            // Actualizar ítems recolectables flotantes
+            for (let i = floatingDrops.length - 1; i >= 0; i--) {
+                const d = floatingDrops[i];
+                d.vy += 0.25 * dt;
+                if (d.vy > 6) d.vy = 6;
+                d.y += d.vy * dt;
+
+                // Detener caída sobre bloque sólido
+                const col = Math.floor(d.x / TILE_SIZE);
+                const row = Math.floor((d.y + 8) / TILE_SIZE);
+                if (isSolid(col, row)) {
+                    d.y = row * TILE_SIZE - 8;
+                    d.vy = 0;
+                }
+
+                // Atracción magnética hacia el jugador
+                const dx = player.x - d.x;
+                const dy = (player.y - player.h / 2) - d.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist < 64) {
+                    d.x += (dx / dist) * 3.5 * dt;
+                    d.y += (dy / dist) * 3.5 * dt;
+                }
+
+                if (dist < 22) {
+                    inventory[d.blockId] = (inventory[d.blockId] || 0) + 1;
+                    renderHotbar();
+                    playSound('pickup');
+                    floatingDrops.splice(i, 1);
+                }
+            }
+
+            // Actualizar partículas
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 0.25 * dt;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        // ==========================================
+        // 7. CÁMARA Y RENDERIZADO DEL MUNDO
+        // ==========================================
+        const camera = {
+            x: 0,
+            y: 0,
+            update() {
+                const targetX = player.x - canvas.width / 2;
+                const targetY = (player.y - player.h / 2) - canvas.height / 2;
+
+                this.x += (targetX - this.x) * 0.14;
+                this.y += (targetY - this.y) * 0.14;
+
+                const maxX = Math.max(0, WORLD_COLS * TILE_SIZE - canvas.width);
+                const maxY = Math.max(0, WORLD_ROWS * TILE_SIZE - canvas.height);
+
+                this.x = Math.max(0, Math.min(maxX, this.x));
+                this.y = Math.max(0, Math.min(maxY, this.y));
+            }
+        };
+
+        function drawSkyAndAtmosphere(dt) {
+            // Avanzar ciclo día/noche lentamente
+            worldTime = (worldTime + 0.00018 * dt) % 1;
+            const isNight = worldTime > 0.52 && worldTime < 0.96;
+
+            // Actualizar reloj HUD ocasionalmente
+            if (Math.floor(worldTime * 1000) % 10 === 0) {
+                hudClock.textContent = isNight ? '🌙 NOCHE' : '☀️ DÍA';
+            }
+
+            // Interpolación de color del cielo
+            const dayFactor = Math.max(0, Math.sin(worldTime * Math.PI * 2) * 0.5 + 0.5);
+            const rTop = Math.round(10 + dayFactor * 20);
+            const gTop = Math.round(15 + dayFactor * 115);
+            const bTop = Math.round(35 + dayFactor * 195);
+
+            const rBot = Math.round(20 + dayFactor * 145);
+            const gBot = Math.round(30 + dayFactor * 195);
+            const bBot = Math.round(60 + dayFactor * 190);
+
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            skyGrad.addColorStop(0, `rgb(${rTop}, ${gTop}, ${bTop})`);
+            skyGrad.addColorStop(1, `rgb(${rBot}, ${gBot}, ${bBot})`);
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Estrellas visibles de noche
+            if (dayFactor < 0.45) {
+                const starAlpha = (0.45 - dayFactor) * 2;
+                ctx.fillStyle = `rgba(255, 255, 255, ${starAlpha})`;
+                stars.forEach(s => {
+                    ctx.fillRect(s.x * canvas.width, s.y * canvas.height, s.size, s.size);
+                });
+            }
+
+            // Sol y Luna cuadrados pixel-art orbitando el cielo
+            const angle = worldTime * Math.PI * 2 - Math.PI / 2;
+            const cx = canvas.width * 0.5;
+            const cy = canvas.height * 0.75;
+            const rx = canvas.width * 0.42;
+            const ry = canvas.height * 0.62;
+
+            // Sol
+            const sunX = cx + Math.cos(angle) * rx;
+            const sunY = cy + Math.sin(angle) * ry;
+            ctx.fillStyle = 'rgba(254, 240, 138, 0.25)';
+            ctx.fillRect(sunX - 24, sunY - 24, 48, 48);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(sunX - 16, sunY - 16, 32, 32);
+
+            // Luna
+            const moonX = cx + Math.cos(angle + Math.PI) * rx;
+            const moonY = cy + Math.sin(angle + Math.PI) * ry;
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(moonX - 13, moonY - 13, 26, 26);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(moonX - 6, moonY - 6, 6, 6);
+            ctx.fillRect(moonX + 3, moonY + 2, 5, 5);
+
+            // Nubes pixel-art con parallax
+            const cloudAlpha = 0.25 + dayFactor * 0.6;
+            ctx.fillStyle = `rgba(255, 255, 255, ${cloudAlpha})`;
+            clouds.forEach(c => {
+                c.x += c.speed * dt;
+                if (c.x > WORLD_COLS * TILE_SIZE) c.x = -c.w;
+
+                const screenX = c.x - camera.x * 0.35;
+                const screenY = c.y - camera.y * 0.15;
+                if (screenX + c.w > -50 && screenX < canvas.width + 50) {
+                    ctx.fillRect(screenX, screenY, c.w, 18);
+                    ctx.fillRect(screenX + 14, screenY - 10, c.w * 0.55, 12);
+                }
+            });
+        }
+
+        function drawWorld() {
+            const startCol = Math.max(0, Math.floor(camera.x / TILE_SIZE));
+            const endCol = Math.min(WORLD_COLS - 1, Math.ceil((camera.x + canvas.width) / TILE_SIZE));
+            const startRow = Math.max(0, Math.floor(camera.y / TILE_SIZE));
+            const endRow = Math.min(WORLD_ROWS - 1, Math.ceil((camera.y + canvas.height) / TILE_SIZE));
+
+            for (let r = startRow; r <= endRow; r++) {
+                for (let c = startCol; c <= endCol; c++) {
+                    const blockId = world[r][c];
+                    if (blockId === BLOCK.AIR) continue;
+
+                    const sx = Math.round(c * TILE_SIZE - camera.x);
+                    const sy = Math.round(r * TILE_SIZE - camera.y);
+
+                    ctx.drawImage(blockTextures[blockId], sx, sy, TILE_SIZE, TILE_SIZE);
+
+                    // Sombreado sutil de profundidad subterránea
+                    if (r > 32) {
+                        const depthAlpha = Math.min(0.45, (r - 32) * 0.014);
+                        ctx.fillStyle = `rgba(2, 6, 23, ${depthAlpha})`;
+                        ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+                    }
+                }
+            }
+
+            // Dibujar grietas de minería sobre el bloque activo
+            if (miningState.active && miningState.progress > 0) {
+                const sx = Math.round(miningState.col * TILE_SIZE - camera.x);
+                const sy = Math.round(miningState.row * TILE_SIZE - camera.y);
+                const stage = Math.min(4, Math.floor(miningState.progress * 5));
+
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                if (stage >= 0) { ctx.moveTo(sx + 16, sy + 16); ctx.lineTo(sx + 10, sy + 8); }
+                if (stage >= 1) { ctx.moveTo(sx + 16, sy + 16); ctx.lineTo(sx + 24, sy + 12); }
+                if (stage >= 2) { ctx.moveTo(sx + 16, sy + 16); ctx.lineTo(sx + 8, sy + 24); }
+                if (stage >= 3) { ctx.moveTo(sx + 16, sy + 16); ctx.lineTo(sx + 25, sy + 26); ctx.strokeRect(sx + 6, sy + 6, 20, 20); }
+                ctx.stroke();
+            }
+
+            // Dibujar ítems flotantes recolectables
+            floatingDrops.forEach(d => {
+                const bob = Math.sin(Date.now() * 0.006 + d.bobOffset) * 3;
+                const sx = Math.round(d.x - camera.x - 8);
+                const sy = Math.round(d.y - camera.y - 8 + bob);
+                ctx.drawImage(blockTextures[d.blockId], sx, sy, 16, 16);
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(sx, sy, 16, 16);
+            });
+
+            // Dibujar partículas
+            particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.fillRect(Math.round(p.x - camera.x), Math.round(p.y - camera.y), p.size, p.size);
+            });
+
+            // Dibujar cursor de selección de celda (retícula estilo Minecraft)
+            if (gameStarted && mouse.inside) {
+                const target = getTargetCell();
+                if (target.valid) {
+                    const sx = Math.round(target.col * TILE_SIZE - camera.x);
+                    const sy = Math.round(target.row * TILE_SIZE - camera.y);
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeStyle = target.inRange ? 'rgba(250, 204, 21, 0.9)' : 'rgba(248, 113, 113, 0.45)';
+                    ctx.strokeRect(sx + 1, sy + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+                }
+            }
+        }
+
+        // ==========================================
+        // 8. INTERFAZ DEL HOTBAR Y CONTROLES
+        // ==========================================
+        function renderHotbar() {
+            hotbarEl.innerHTML = '';
+            HOTBAR_BLOCKS.forEach((blockId, index) => {
+                const slot = document.createElement('button');
+                slot.className = `hotbar-slot relative w-10 h-10 sm:w-12 sm:h-12 rounded-lg flex items-center justify-center cursor-pointer ${index === selectedSlot ? 'selected' : ''}`;
+                slot.title = `${index + 1}: ${BLOCK_META[blockId].name}`;
+
+                const img = document.createElement('img');
+                img.src = blockIconsDataURL[blockId];
+                img.className = 'w-6 h-6 sm:w-7 sm:h-7 pointer-events-none';
+                img.style.imageRendering = 'pixelated';
+                slot.appendChild(img);
+
+                // Número de atajo superior izquierdo
+                const num = document.createElement('span');
+                num.className = 'absolute top-0.5 left-1 text-[7px] text-slate-300 retro-text-sm';
+                num.textContent = index + 1;
+                slot.appendChild(num);
+
+                // Cantidad en inventario inferior derecha
+                const count = document.createElement('span');
+                count.className = 'absolute bottom-0.5 right-1 text-[8px] text-white retro-text-sm';
+                count.textContent = isCreative ? '∞' : (inventory[blockId] || 0);
+                slot.appendChild(count);
+
+                slot.addEventListener('pointerdown', (e) => {
+                    e.stopPropagation();
+                    selectSlot(index);
+                });
+
+                hotbarEl.appendChild(slot);
+            });
+
+            selectedBlockNameEl.textContent = BLOCK_META[HOTBAR_BLOCKS[selectedSlot]].name;
+        }
+
+        function selectSlot(index) {
+            selectedSlot = (index + HOTBAR_BLOCKS.length) % HOTBAR_BLOCKS.length;
+            renderHotbar();
+        }
+
+        let toastTimeout = null;
+        function showToast(text) {
+            toastMsg.textContent = text;
+            toastMsg.style.opacity = '1';
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toastMsg.style.opacity = '0';
+            }, 1500);
+        }
+
+        function toggleCreativeMode() {
+            isCreative = !isCreative;
+            modeToggleBtn.textContent = isCreative ? 'MODO: CREATIVO' : 'MODO: SUPERVIVENCIA';
+            modeToggleBtn.classList.toggle('text-fuchsia-300', isCreative);
+            modeToggleBtn.classList.toggle('text-yellow-300', !isCreative);
+            renderHotbar();
+            showToast(isCreative ? 'MODO CREATIVO (BLOQUES INFINITOS)' : 'MODO SUPERVIVENCIA');
+        }
+
+        function togglePrimaryAction() {
+            primaryAction = primaryAction === 'mine' ? 'build' : 'mine';
+            actionToggleBtn.textContent = primaryAction === 'mine' ? '⛏️ MINAR' : '🧱 CONSTRUIR';
+            actionToggleBtn.classList.toggle('text-amber-300', primaryAction === 'build');
+            actionToggleBtn.classList.toggle('text-sky-300', primaryAction === 'mine');
+            showToast(primaryAction === 'mine' ? 'HERRAMIENTA: MINAR' : 'HERRAMIENTA: CONSTRUIR');
+        }
+
+        // Eventos de botones HUD
+        modeToggleBtn.addEventListener('click', toggleCreativeMode);
+        actionToggleBtn.addEventListener('click', togglePrimaryAction);
+
+        regenBtn.addEventListener('click', () => {
+            generateWorld();
+            showToast('NUEVO MUNDO GENERADO');
+        });
+
+        soundToggle.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundToggle.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        startBtn.addEventListener('click', () => {
+            initAudio();
+            gameStarted = true;
+            startScreen.classList.add('hidden');
+        });
+
+        // Teclado
+        const keys = { left: false, right: false, up: false };
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+            if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+                if (gameStarted) e.preventDefault();
+                keys.up = true;
+            }
+            if (e.code === 'KeyE') togglePrimaryAction();
+            if (e.code === 'KeyC') toggleCreativeMode();
+            if (e.code === 'KeyR') {
+                generateWorld();
+                showToast('NUEVO MUNDO GENERADO');
+            }
+            if (e.key >= '1' && e.key <= '7') {
+                selectSlot(parseInt(e.key) - 1);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+            if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') keys.up = false;
+        });
+
+        // Rueda del ratón para cambiar bloque seleccionado
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            if (e.deltaY > 0) selectSlot(selectedSlot + 1);
+            else selectSlot(selectedSlot - 1);
+        }, { passive: false });
+
+        // Ratón y Pantalla Táctil en Canvas
+        const mouse = { x: 0, y: 0, down: false, button: 0, inside: false };
+
+        function updatePointerCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            mouse.x = e.clientX - rect.left;
+            mouse.y = e.clientY - rect.top;
+            mouse.inside = true;
+        }
+
+        canvas.addEventListener('pointermove', updatePointerCoords);
+        canvas.addEventListener('pointerleave', () => {
+            mouse.inside = false;
+            mouse.down = false;
+        });
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (!gameStarted) return;
+            initAudio();
+            updatePointerCoords(e);
+            mouse.down = true;
+            mouse.button = e.button;
+
+            // Clic derecho (button === 2) o modo Construir activo -> Colocar bloque
+            if (e.button === 2 || primaryAction === 'build') {
+                const target = getTargetCell();
+                if (target.valid && target.inRange) {
+                    tryPlaceBlock(target.col, target.row);
+                }
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            mouse.down = false;
+        });
+
+        // Evitar menú contextual del navegador al hacer clic derecho para construir
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // Controles táctiles móviles
+        function bindMobileBtn(id, keyName) {
+            const btn = document.getElementById(id);
+            const on = (e) => { e.preventDefault(); keys[keyName] = true; btn.classList.add('active'); };
+            const off = (e) => { e.preventDefault(); keys[keyName] = false; btn.classList.remove('active'); };
+            btn.addEventListener('pointerdown', on);
+            btn.addEventListener('pointerup', off);
+            btn.addEventListener('pointerleave', off);
+            btn.addEventListener('pointercancel', off);
+        }
+        bindMobileBtn('btnLeft', 'left');
+        bindMobileBtn('btnRight', 'right');
+        bindMobileBtn('btnJump', 'up');
+
+        // ==========================================
+        // 9. BUCLE PRINCIPAL DE ANIMACIÓN Y REDIMENSIÓN
+        // ==========================================
+        function resizeCanvas() {
+            const parent = canvas.parentElement;
+            canvas.width = parent.clientWidth;
+            canvas.height = parent.clientHeight;
+            ctx.imageSmoothingEnabled = false;
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        let lastTime = 0;
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = Math.min((timestamp - lastTime) / 16.667, 2.5);
+            lastTime = timestamp;
+
+            ctx.imageSmoothingEnabled = false;
+
+            if (gameStarted) {
+                player.update(dt);
+                updateMiningAndParticles(dt);
+            }
+            camera.update();
+
+            drawSkyAndAtmosphere(dt);
+            drawWorld();
+            player.draw(ctx);
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = () => {
+            resizeCanvas();
+            generatePixelTextures();
+            generateWorld();
+            renderHotbar();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

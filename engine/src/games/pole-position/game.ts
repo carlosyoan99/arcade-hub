@@ -10,6 +10,7 @@ import type { StepContext } from '../../core/simulation.js';
  * 8 rivales, posición de salida según tiempo, turbo, invencibilidad,
  * pickups en pista y 3 circuitos crecientes. Sin reloj real (B7).
  */
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const POLE_POSITION = {
   width: 480,
   height: 640,
@@ -34,7 +35,7 @@ export const POLE_POSITION = {
   pickupCount: 8,
   circuits: 3,
   /** Rivales del original: 8 colores rotados sobre 8 coches. */
-  rivalColors: ['#00f0ff', '#ffb800', '#39ff14', '#c084fc', '#ff5e7a', '#ff8a65', '#6ec6ff', '#ffe066'] as const,
+  rivalColors: ['#00f0ff', '#ffb800', '#39ff14', ARCADE_PALETTE.fuchsia, '#ff5e7a', ARCADE_PALETTE.points, '#6ec6ff', '#ffe066'] as const,
   /** Deriva lateral de la curva: la física y el dibujo comparten este valor. */
   curveDrift: 0.8,
   /** Compresión perspectiva del dibujo cenital (la forma sigue siendo `roadCurve()`). */
@@ -417,19 +418,22 @@ export const polePositionGame = defineGame<PolePositionState>({
       ctx.lineTo(c1 - roadW / 2, Math.min(H, y + bandH));
       ctx.lineTo(c0 - roadW / 2, y);
       ctx.fill();
-      ctx.strokeStyle = '#25f4e6';
+      ctx.shadowColor = ARCADE_PALETTE.cyan;
+      ctx.shadowBlur = 4;
+      ctx.strokeStyle = ARCADE_PALETTE.cyan;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(c0 - roadW / 2, y);
       ctx.lineTo(c1 - roadW / 2, Math.min(H, y + bandH));
       ctx.stroke();
-      ctx.strokeStyle = '#ff2fa4';
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = ARCADE_PALETTE.rose;
       ctx.beginPath();
       ctx.moveTo(c0 + roadW / 2, y);
       ctx.lineTo(c1 + roadW / 2, Math.min(H, y + bandH));
       ctx.stroke();
       if (idx % 3 === 0) {
-        ctx.strokeStyle = '#f8f3d0';
+        ctx.strokeStyle = ARCADE_PALETTE.points;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(c0, y);
@@ -460,19 +464,19 @@ export const polePositionGame = defineGame<PolePositionState>({
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(state.ticks * 0.05);
-      ctx.fillStyle = pickup.kind === 'turbo' ? '#ffd166' : '#b56bff';
+      ctx.fillStyle = pickup.kind === 'turbo' ? ARCADE_PALETTE.points : ARCADE_PALETTE.fuchsia;
       ctx.fillRect(-6, -6, 12, 12);
       ctx.restore();
     }
 
     for (const rival of state.rivals) {
       if (rival.y < -30 || rival.y > H + 30) continue;
-      ctx.fillStyle = POLE_POSITION.rivalColors[rival.color % POLE_POSITION.rivalColors.length] ?? '#ff3f6e';
+      ctx.fillStyle = POLE_POSITION.rivalColors[rival.color % POLE_POSITION.rivalColors.length] ?? ARCADE_PALETTE.rose;
       ctx.fillRect(rival.x - POLE_POSITION.carW / 2, rival.y - POLE_POSITION.carH / 2, POLE_POSITION.carW, POLE_POSITION.carH);
-      ctx.strokeStyle = '#ffd0dc';
+      ctx.strokeStyle = ARCADE_PALETTE.rose;
       ctx.lineWidth = 1;
       ctx.strokeRect(rival.x - POLE_POSITION.carW / 2, rival.y - POLE_POSITION.carH / 2, POLE_POSITION.carW, POLE_POSITION.carH);
-      ctx.fillStyle = '#7df9ff';
+      ctx.fillStyle = ARCADE_PALETTE.cyan;
       ctx.fillRect(rival.x - POLE_POSITION.carW / 2 + 2, rival.y - POLE_POSITION.carH / 2 + 2, POLE_POSITION.carW - 4, 3);
     }
 
@@ -491,7 +495,7 @@ export const polePositionGame = defineGame<PolePositionState>({
         ctx.stroke();
       }
     }
-    ctx.fillStyle = invincOn && state.ticks % 10 < 5 ? '#ffffff' : turboOn ? '#ffd166' : '#24e6ff';
+    ctx.fillStyle = invincOn && state.ticks % 10 < 5 ? ARCADE_PALETTE.white : turboOn ? ARCADE_PALETTE.points : ARCADE_PALETTE.cyan;
     ctx.beginPath();
     ctx.moveTo(0, -POLE_POSITION.carH);
     ctx.lineTo(POLE_POSITION.carW, 0);
@@ -500,16 +504,16 @@ export const polePositionGame = defineGame<PolePositionState>({
     ctx.lineTo(-POLE_POSITION.carW, 0);
     ctx.lineTo(0, -POLE_POSITION.carH);
     ctx.fill();
-    ctx.fillStyle = '#ff2f5e';
+    ctx.fillStyle = ARCADE_PALETTE.rose;
     ctx.fillRect(-POLE_POSITION.carW + 1, POLE_POSITION.carH - 4, 4, 3);
     ctx.fillRect(POLE_POSITION.carW - 5, POLE_POSITION.carH - 4, 4, 3);
     ctx.restore();
 
     ctx.fillStyle = 'rgba(4, 6, 20, 0.82)';
     ctx.fillRect(0, 0, W, 46);
-    ctx.font = '14px ui-monospace, monospace';
+    ctx.font = '14px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#7df9ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`POS ${state.position}/${POLE_POSITION.rivalCount + 1}`, 10, 18);
     ctx.textAlign = 'center';
     ctx.fillText(
@@ -518,15 +522,15 @@ export const polePositionGame = defineGame<PolePositionState>({
       18,
     );
     ctx.textAlign = 'right';
-    ctx.fillStyle = state.time < 10 ? '#ff4d6d' : '#7df9ff';
+    ctx.fillStyle = state.time < 10 ? ARCADE_PALETTE.rose : ARCADE_PALETTE.cyan;
     ctx.fillText(`T ${state.time.toFixed(1)}`, W - 10, 18);
     ctx.textAlign = 'left';
-    ctx.font = '11px ui-monospace, monospace';
+    ctx.font = '11px "Press Start 2P", monospace';
     ctx.fillStyle = '#8ea3c8';
     ctx.fillText(`PTS ${state.score} · ${state.phase === 'qualify' ? 'CLASIFICACIÓN' : 'CARRERA'}`, 10, 37);
-    ctx.fillStyle = '#1b2440';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(W - 122, 29, 112, 5);
-    ctx.fillStyle = turboOn ? '#ffd166' : invincOn ? '#b56bff' : '#24e6ff';
+    ctx.fillStyle = turboOn ? ARCADE_PALETTE.points : invincOn ? ARCADE_PALETTE.fuchsia : ARCADE_PALETTE.cyan;
     const boostFill = turboOn
       ? state.turbo / POLE_POSITION.turboDuration
       : invincOn

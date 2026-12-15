@@ -3,25 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="32 juegos arcade sobre Arcade Engine" />
+    <meta name="description" content="33 juegos arcade sobre Arcade Engine" />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#080a12" />
     <!-- JSON-LD en línea y el script anti-FOUC necesitan 'unsafe-inline' en script-src. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ws: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
-    <title>Arcade Engine · 32 juegos</title>
+    <title>Arcade Engine · 33 juegos</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="sitemap" type="application/xml" href="./sitemap.xml" />
     <link rel="canonical" href="https://carlosyoan99.github.io/arcade-hub/" />
 
     <!-- Open Graph / Social Sharing -->
-    <meta id="og-title" property="og:title" content="Arcade Engine — 32 juegos arcade" />
+    <meta id="og-title" property="og:title" content="Arcade Engine — 33 juegos arcade" />
     <meta
       id="og-desc"
       property="og:description"
-      content="32 juegos arcade sobre Arcade Engine"
+      content="33 juegos arcade sobre Arcade Engine"
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Arcade Engine" />
@@ -32,11 +32,11 @@
       content="https://carlosyoan99.github.io/arcade-hub/favicon.svg"
     />
     <meta name="twitter:card" content="summary" />
-    <meta id="tw-title" name="twitter:title" content="Arcade Engine — 32 juegos arcade" />
+    <meta id="tw-title" name="twitter:title" content="Arcade Engine — 33 juegos arcade" />
     <meta
       id="tw-desc"
       name="twitter:description"
-      content="32 juegos arcade sobre Arcade Engine"
+      content="33 juegos arcade sobre Arcade Engine"
     />
     <meta
       name="twitter:image"
@@ -50,7 +50,7 @@
         "@type": "WebSite",
         "name": "Arcade Engine",
         "url": "https://carlosyoan99.github.io/arcade-hub/",
-        "description": "32 juegos arcade sobre Arcade Engine",
+        "description": "33 juegos arcade sobre Arcade Engine",
         "inLanguage": "es-ES",
         "applicationCategory": "Game"
       }
@@ -60,7 +60,7 @@
         "@context": "https://schema.org",
         "@type": "VideoGame",
         "name": "Arcade Engine",
-        "description": "32 juegos arcade sobre Arcade Engine",
+        "description": "33 juegos arcade sobre Arcade Engine",
         "applicationCategory": "Game",
         "operatingSystem": "Any",
         "browserRequirements": "HTML5 Canvas"
@@ -71,8 +71,8 @@
         "@context": "https://schema.org",
         "@type": "ItemList",
         "name": "Juegos de Arcade Engine",
-        "description": "32 juegos arcade sobre Arcade Engine",
-        "numberOfItems": 32,
+        "description": "33 juegos arcade sobre Arcade Engine",
+        "numberOfItems": 33,
         "itemListElement": []
       }
     </script>
@@ -96,8 +96,15 @@
         }
       })();
     </script>
-    <script type="module" crossorigin src="./assets/index-BlqJDH5S.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-dbdluZQ4.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"
+      rel="stylesheet"
+      crossorigin="anonymous"
+    />
+    <script type="module" crossorigin src="./assets/index-zrQL-TpF.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BXnHqIsQ.css">
   </head>
   <body>
     <a class="skip" href="#shelf">Saltar a la vitrina</a>
@@ -105,7 +112,7 @@
     <header class="topbar">
       <div class="brand">
         <h1>Arcade Engine</h1>
-        <span class="brand__count" id="count">32 títulos</span>
+        <span class="brand__count" id="count">33 títulos</span>
       </div>
       <label class="search">
         <span class="visually-hidden">Buscar juegos</span>
@@ -125,6 +132,33 @@
     <main class="shell">
       <section id="shelf" aria-labelledby="shelf-title">
         <h2 id="shelf-title" class="section-title">La vitrina</h2>
+        <section
+          id="campaign"
+          class="campaign"
+          data-testid="campaign"
+          aria-labelledby="campaign-title"
+          hidden
+        >
+          <div class="campaign__head">
+            <h3 id="campaign-title" class="campaign__title">Campaña · Tetris</h3>
+            <span id="campaign-progress" class="campaign__progress" data-testid="campaign-progress">0 de 3 niveles</span>
+          </div>
+          <div class="campaign__bar" aria-hidden="true"><span id="campaign-bar"></span></div>
+          <div class="campaign__body">
+            <ol id="campaign-levels" class="campaign__levels" aria-label="Niveles de la campaña"></ol>
+            <ul id="campaign-missions" class="campaign__missions" aria-label="Misiones de la campaña"></ul>
+            <div class="campaign__shop-wrap">
+              <h4 class="campaign__shop-title">Tienda de campaña</h4>
+              <ul id="campaign-shop" class="campaign__shop" aria-label="Tienda de campaña"></ul>
+            </div>
+          </div>
+          <div class="campaign__foot">
+            <span id="campaign-credits" class="campaign__credits" data-testid="campaign-credits">0 créditos</span>
+            <button id="campaign-play" class="toolbar-button" type="button" data-testid="campaign-play">
+              Jugar campaña
+            </button>
+          </div>
+        </section>
         <ul id="grid" class="grid" aria-label="Juegos disponibles"></ul>
         <p id="empty" class="empty" hidden>No hay juegos para esa búsqueda.</p>
       </section>
@@ -132,6 +166,15 @@
       <section id="stage" class="stage" aria-labelledby="stage-title" hidden>
         <div class="stage__top">
           <button id="back" class="back" type="button">← Volver a la vitrina</button>
+          <button
+            id="continue-run"
+            class="toolbar-button"
+            type="button"
+            data-testid="continue-run"
+            hidden
+          >
+            Continuar
+          </button>
           <label class="difficulty">
             <span>Dificultad</span>
             <select id="difficulty" aria-label="Dificultad del juego">
@@ -204,9 +247,12 @@
             Jugadores: — · Espectadores: —
           </p>
         </section>
-        <canvas id="screen" width="1024" height="700" aria-label="Pantalla del juego">
-          Tu navegador no admite canvas.
-        </canvas>
+        <div class="cabinet">
+          <canvas id="screen" width="1024" height="700" aria-label="Pantalla del juego">
+            Tu navegador no admite canvas.
+          </canvas>
+          <div class="crt-overlay" aria-hidden="true"></div>
+        </div>
         <div
           id="touch-actions"
           class="touch-actions"
@@ -214,6 +260,34 @@
           aria-label="Acciones táctiles del juego"
         ></div>
         <p id="hint" class="hint"></p>
+        <div
+          id="run-result"
+          class="run-result"
+          data-testid="run-result"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="run-result-title"
+          hidden
+        >
+          <div class="run-result__card">
+            <p class="run-result__kicker">GTA 2D</p>
+            <h2 id="run-result-title" class="run-result__title">Capturado</h2>
+            <p id="run-result-detail" class="run-result__detail"></p>
+            <div class="run-result__actions">
+              <button
+                id="run-result-retry"
+                class="toolbar-button"
+                type="button"
+                data-testid="run-result-retry"
+              >
+                Reintentar
+              </button>
+              <button id="run-result-close" class="toolbar-button" type="button">
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
 

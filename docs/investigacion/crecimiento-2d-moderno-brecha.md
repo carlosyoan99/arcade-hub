@@ -1,6 +1,6 @@
 # Brecha de crecimiento para juegos 2D modernos complejos
 
-> 30-nov-2026 · Versión analizada: `0.3.0-beta.0` (`package.json:3`, `engine/package.json:3`).
+> 30-nov-2026 · Versión analizada: `0.3.1-beta.0` (`package.json:3`, `engine/package.json:3`).
 > Trabajo de **solo lectura**: no se modifica código. Todas las afirmaciones llevan `archivo:línea`.
 > Fuentes: `docs/arquitectura.md`, `docs/estandar-juego-y-hub.md`, `engine/src/{core,sim,game,progression,store,ai,render,net}/**`, `engine/test/catalog.test.ts`.
 > Convención de frontera vigente: `docs/arquitectura.md:27-29` (`sim/`, `ai/`, `progression/`, `game/` no importan `render/`, `audio/`, `ui/` ni DOM).

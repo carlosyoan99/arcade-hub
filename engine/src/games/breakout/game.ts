@@ -3,6 +3,7 @@ import type { StepContext } from '../../core/simulation.js';
 import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 import { defineGame } from '../../game/contract.js';
+import { ARCADE_PALETTE } from '../../core/palette.js';
 import { COLLISION_SERVICE, type CollisionService } from '../../sim/collision.js';
 
 export const BREAKOUT = {
@@ -53,6 +54,12 @@ export interface BreakoutState {
   bricksBroken: number;
   /** Tableros vaciados: cada uno sube de nivel (curva declarativa 1 tablero/nivel). */
   boardsCleared: number;
+  /** Tableros vaciados sin perder una vida: objetivo de ronda. */
+  perfectBoards: number;
+  /** Vidas al empezar el tablero actual. */
+  livesAtBoardStart: number;
+  /** Evita premiar dos veces el mismo tablero. */
+  boardRewarded: boolean;
   ballSpeed: number;
   serving: boolean;
   over: boolean;
@@ -69,6 +76,17 @@ function buildBricks(pattern: string | null): BreakoutBrick[] {
   for (let row = 0; row < BREAKOUT.brickRows; row++) {
     for (let col = 0; col < BREAKOUT.brickCols; col++) {
       if (pattern === 'bank' && (row + col) % 5 === 0) continue;
+      if (
+        pattern === 'fortress' &&
+        row >= 3 &&
+        row <= 6 &&
+        col >= 3 &&
+        col <= 10 &&
+        (row + col) % 3 !== 0
+      ) {
+        continue;
+      }
+      if (pattern === 'zigzag' && (col + Math.floor(row / 2)) % 4 === 0) continue;
       const power = pattern === 'power' && (row * BREAKOUT.brickCols + col) % 11 === 0;
       bricks.push({
         x: startX + col * (BREAKOUT.brickW + BREAKOUT.brickGap),
@@ -100,6 +118,9 @@ function initialState(ctx: StepContext): BreakoutState {
     level: 1,
     bricksBroken: 0,
     boardsCleared: 0,
+    perfectBoards: 0,
+    livesAtBoardStart: BREAKOUT.lives,
+    boardRewarded: false,
     ballSpeed: BREAKOUT.launchSpeed,
     serving: true,
     over: false,
@@ -126,7 +147,7 @@ export const breakoutGame = defineGame<BreakoutState>({
     ],
     pointsPerLevel: 1,
     dda: { enabled: true, window: 300, maxAdjust: 0.08 },
-    patterns: ['straight', 'bank', 'power'],
+    patterns: ['straight', 'bank', 'power', 'fortress', 'zigzag'],
     avoidRepeat: 2,
   },
 
@@ -138,6 +159,15 @@ export const breakoutGame = defineGame<BreakoutState>({
     const generation = state.generation;
     // El original completa el nivel al vaciar el tablero, no al romper N ladrillos.
     if (state.bricks.length > 0 && state.bricks.every((brick) => !brick.alive)) {
+      if (!state.boardRewarded) {
+        state.boardRewarded = true;
+        if (state.lives === state.livesAtBoardStart) {
+          const bonus = 250 * state.level;
+          state.perfectBoards++;
+          state.score += bonus;
+          ctx.emit('perfectBoard', { level: state.level, bonus });
+        }
+      }
       state.boardsCleared++;
       ctx.emit('boardClear', { level: state.level });
     }
@@ -157,6 +187,8 @@ export const breakoutGame = defineGame<BreakoutState>({
       state.level = progress.level + 1;
       state.ballSpeed = Math.min(BREAKOUT.maxSpeed, state.ballSpeed * BREAKOUT.levelSpeedGrowth);
       state.bricks = buildBricks(ctx.progression.nextPattern() ?? 'straight');
+      state.livesAtBoardStart = state.lives;
+      state.boardRewarded = false;
       parkBall(state);
       ctx.emit('levelUp', { level: state.level });
       ctx.schedule(2, () => {
@@ -309,10 +341,17 @@ export const breakoutGame = defineGame<BreakoutState>({
     const { width } = BREAKOUT;
     const height = BREAKOUT.height;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#070b1c';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, width, height);
+    // Rejilla sutil de fondo.
+    ctx.strokeStyle = 'rgba(148,163,184,0.06)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
+    for (let y = 0; y <= height; y += 40) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
+    ctx.stroke();
 
-    const palette = ['#22d3ee', '#38bdf8', '#818cf8', '#c084fc', '#f472b6', '#fb7185', '#fb923c', '#facc15'];
+    const palette = [ARCADE_PALETTE.cyan, ARCADE_PALETTE.sky, ARCADE_PALETTE.fuchsia, ARCADE_PALETTE.fuchsia, ARCADE_PALETTE.rose, ARCADE_PALETTE.rose, ARCADE_PALETTE.points, ARCADE_PALETTE.points];
     for (const brick of state.bricks) {
       if (!brick.alive) continue;
       const row = clamp(
@@ -322,13 +361,21 @@ export const breakoutGame = defineGame<BreakoutState>({
       );
       const bx = brick.x - BREAKOUT.brickW / 2;
       const by = brick.y - BREAKOUT.brickH / 2;
+      // Sombra inferior (bisel).
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(bx, by + BREAKOUT.brickH - 3, BREAKOUT.brickW, 3);
       ctx.fillStyle = palette[row]!;
-      ctx.fillRect(bx, by, BREAKOUT.brickW, BREAKOUT.brickH);
-      ctx.fillStyle = 'rgba(255,255,255,0.32)';
-      ctx.fillRect(bx + 2, by + 2, BREAKOUT.brickW - 4, 2);
+      ctx.fillRect(bx, by, BREAKOUT.brickW, BREAKOUT.brickH - 2);
+      // Brillo superior.
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.fillRect(bx + 2, by + 1, BREAKOUT.brickW - 4, 2);
+      // Brillo lateral.
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.fillRect(bx + 1, by + 3, 2, BREAKOUT.brickH - 6);
       if (brick.points > (BREAKOUT.rowPoints[row] ?? 10)) {
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = ARCADE_PALETTE.white;
         ctx.fillRect(brick.x - 6, brick.y - 2, 12, 4);
+        ctx.fillRect(brick.x - 2, brick.y - 6, 4, 2);
       }
     }
 
@@ -337,7 +384,7 @@ export const breakoutGame = defineGame<BreakoutState>({
     ctx.save();
     ctx.setLineDash([10, 10]);
     ctx.lineWidth = state.lives <= 1 ? 2 : 1;
-    ctx.strokeStyle = state.lives <= 1 ? '#ff3b6b' : state.ball.vy > 0 ? '#fb923c' : '#334155';
+    ctx.strokeStyle = state.lives <= 1 ? ARCADE_PALETTE.rose : state.ball.vy > 0 ? ARCADE_PALETTE.points : ARCADE_PALETTE.line;
     ctx.beginPath();
     ctx.moveTo(0, riskY);
     ctx.lineTo(width, riskY);
@@ -356,27 +403,36 @@ export const breakoutGame = defineGame<BreakoutState>({
     }
 
     const halfW = BREAKOUT.paddleHalfW;
-    ctx.fillStyle = '#5ef2ff';
+    ctx.shadowColor = ARCADE_PALETTE.cyan;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillRect(state.paddleX - halfW, BREAKOUT.paddleY - BREAKOUT.paddleThickness / 2, halfW * 2, BREAKOUT.paddleThickness);
-    ctx.fillStyle = '#e0f2fe';
-    ctx.fillRect(state.paddleX - halfW + 3, BREAKOUT.paddleY - BREAKOUT.paddleThickness / 2 + 2, halfW * 2 - 6, 2);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillRect(state.paddleX - halfW + 3, BREAKOUT.paddleY - BREAKOUT.paddleThickness / 2 + 1, halfW * 2 - 6, 2);
 
-    ctx.fillStyle = '#f8fafc';
+    ctx.shadowColor = ARCADE_PALETTE.points;
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.beginPath();
     ctx.arc(state.ball.x, state.ball.y, BREAKOUT.ballRadius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#22d3ee';
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = ARCADE_PALETTE.ink;
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.font = 'bold 18px monospace';
-    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 18px "Press Start 2P", monospace';
+    ctx.fillStyle = ARCADE_PALETTE.ink;
     ctx.fillText(`PTS ${state.score}`, 12, 24);
     ctx.textAlign = 'right';
     ctx.fillText(`LV ${state.level}`, width - 12, 24);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ARCADE_PALETTE.points;
+    ctx.fillText(`PERFECT ${state.perfectBoards}`, width / 2, 24);
     ctx.textAlign = 'left';
     for (let i = 0; i < BREAKOUT.lives; i++) {
-      ctx.fillStyle = i < state.lives ? '#ff4d6d' : '#1e293b';
+      ctx.fillStyle = i < state.lives ? ARCADE_PALETTE.rose : ARCADE_PALETTE.line;
       ctx.fillRect(12 + i * 14, 32, 10, 6);
     }
   },

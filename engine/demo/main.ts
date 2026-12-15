@@ -1,11 +1,12 @@
 import { createLoop } from '../src/core/loop.js';
-import type { ActionName } from '../src/core/types.js';
+import type { ActionName, RunConfig } from '../src/core/types.js';
+import type { SimulationSnapshot } from '../src/core/simulation.js';
 import type { GameDefinition } from '../src/game/contract.js';
 import { createDifficultySimulation, type Difficulty } from '../src/ai/difficulty.js';
 import { createBindings } from '../src/input/bindings.js';
 import { createInputHost, type InputHost } from '../src/input/host.js';
 import { audioPlugin } from '../src/audio/manager.js';
-import { eventFanoutPlugin } from '../src/render/event-fanout.js';
+import { eventFanoutPlugin, EVENT_FANOUT_SERVICE, type EventFanout } from '../src/render/event-fanout.js';
 import { gameFeelPlugin } from '../src/render/game-feel.js';
 import { installAchievements } from '../src/index.js';
 import { HASH_INTERVAL } from '../src/net/protocol.js';
@@ -15,8 +16,16 @@ import { createCanvasRenderer, type CanvasRenderer } from '../src/render/canvas2
 import { captureThumbnail } from '../src/render/thumbnail.js';
 import { findGame, GAMES, viewportFor } from '../src/games/index.js';
 import { createStorage } from '../src/store/storage.js';
+import { createCampaignSave } from '../src/store/campaign-save.js';
+import { createAchievements } from '../src/store/achievements.js';
+import { createScores } from '../src/store/scores.js';
+import { achievementRulesFor } from '../src/game/achievement-rules.js';
+import { createRunSave, type RunSnapshot } from '../src/store/run-save.js';
+import type { Campaign } from '../src/game/campaign.js';
+import { createTetrisCampaign, tetrisLevelLinesGoal } from '../src/games/tetris/campaign.js';
 import {
   bindingsFor,
+  campaignPanel,
   DEFAULT_SEED,
   filterGames,
   formatRoster,
@@ -49,6 +58,7 @@ const search = el<HTMLInputElement>('#search');
 const stage = el<HTMLElement>('#stage');
 const stageTitle = el<HTMLHeadingElement>('#stage-title');
 const back = el<HTMLButtonElement>('#back');
+const continueRun = el<HTMLButtonElement>('#continue-run');
 const fullscreenButton = el<HTMLButtonElement>('#fullscreen');
 const themeButton = el<HTMLButtonElement>('#theme');
 const seedOutput = el<HTMLOutputElement>('#seed');
@@ -72,6 +82,18 @@ const netTickOutput = el<HTMLOutputElement>('#net-tick');
 const netHashOutput = el<HTMLOutputElement>('#net-hash');
 const desyncOutput = el<HTMLOutputElement>('#desync');
 const rosterOutput = el<HTMLElement>('#roster');
+const campaignSection = el<HTMLElement>('#campaign');
+const campaignProgress = el<HTMLElement>('#campaign-progress');
+const campaignBar = el<HTMLElement>('#campaign-bar');
+const campaignLevels = el<HTMLOListElement>('#campaign-levels');
+const campaignMissions = el<HTMLUListElement>('#campaign-missions');
+const campaignShop = el<HTMLUListElement>('#campaign-shop');
+const campaignCredits = el<HTMLElement>('#campaign-credits');
+const campaignPlay = el<HTMLButtonElement>('#campaign-play');
+const runResult = el<HTMLElement>('#run-result');
+const runResultDetail = el<HTMLElement>('#run-result-detail');
+const runResultRetry = el<HTMLButtonElement>('#run-result-retry');
+const runResultClose = el<HTMLButtonElement>('#run-result-close');
 
 const presentationPlugins = [
   eventFanoutPlugin(),
@@ -234,6 +256,7 @@ function thumbFor(game: GameDefinition<object>): HTMLImageElement | null {
 function cardElement(game: GameDefinition<object>, index: number): HTMLLIElement {
   const card = gameCard(game);
   const item = document.createElement('li');
+  item.className = 'card-item';
   const link = document.createElement('a');
   link.className = 'card';
   link.href = routeFor(card.id);
@@ -263,6 +286,46 @@ function cardElement(game: GameDefinition<object>, index: number): HTMLLIElement
   meta.textContent = card.label;
 
   link.append(title, meta);
+
+  const best = (() => {
+    const table = createScores({ gameId: card.id, store: storage }).best();
+    return Math.max(0, ...Object.values(table).filter((value): value is number => value !== undefined));
+  })();
+  const rules = achievementRulesFor(card.id).map((rule) => ({ id: rule.id, title: rule.title }));
+  const unlocked = createAchievements({ gameId: card.id, definitions: rules, store: storage }).list();
+  const stats = document.createElement('span');
+  stats.className = 'card__stats';
+  stats.dataset.testid = 'card-stats';
+  stats.textContent = `${best > 0 ? `Récord ${best}` : 'Sin récord'} · ${unlocked.length}/${rules.length} logros`;
+  stats.title =
+    unlocked.length === 0
+      ? 'Sin logros desbloqueados'
+      : `Logros: ${unlocked
+          .map((id) => rules.find((rule) => rule.id === id)?.title ?? id)
+          .join(', ')}`;
+  link.append(stats);
+
+  const saved = runSaveFor(card.id).read();
+  if (saved !== null) {
+    const badge = document.createElement('span');
+    badge.className = 'card__saved';
+    badge.setAttribute('data-testid', 'card-saved');
+    badge.textContent = `Partida guardada · ${saved.tick} ticks`;
+    link.append(badge);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'card__delete';
+    remove.setAttribute('data-testid', 'card-delete');
+    remove.setAttribute('aria-label', `Borrar la partida guardada de ${card.title}`);
+    remove.textContent = 'Borrar';
+    remove.addEventListener('click', () => {
+      runSaveFor(card.id).clear();
+      updateContinueButton();
+      renderGrid(search.value);
+      status.textContent = `Partida guardada de ${card.title} borrada`;
+    });
+    item.append(remove);
+  }
   item.append(link);
   return item;
 }
@@ -288,6 +351,195 @@ function parseDifficulty(value: string): Difficulty {
 
 // Persistencia versionada del tema; el script inline de index.html evita FOUC.
 const storage = createStorage();
+
+// Campaña piloto de Tetris: runtime, slot persistente y panel de la vitrina.
+const tetrisCampaign: Campaign = createTetrisCampaign();
+const campaignStore = createCampaignSave({ gameId: 'tetris', store: storage });
+campaignStore.loadInto(tetrisCampaign);
+let campaignSession:
+  | { levelId: string; lines: number; goal: number; done: boolean; unsubscribe: () => void }
+  | undefined;
+
+// Checkpoints persistentes: eventos propios (GTA 2D, Out Run) y autoguardado
+// cada 15 s para el resto de juegos.
+const CHECKPOINT_EVENTS: Readonly<Record<string, string>> = {
+  gta2d: 'checkpoint',
+  'out-run': 'stage',
+};
+const AUTOSAVE_TICKS = 15 * 60;
+const runSaves = new Map<string, ReturnType<typeof createRunSave<object>>>();
+let runSessionUnsubscribe: (() => void) | undefined;
+let runResultUnsubscribe: (() => void) | undefined;
+let lastAutosaveTick = -1;
+
+function runSaveFor(gameId: string): ReturnType<typeof createRunSave<object>> {
+  let save = runSaves.get(gameId);
+  if (save === undefined) {
+    save = createRunSave<object>({ gameId, store: storage });
+    runSaves.set(gameId, save);
+  }
+  return save;
+}
+
+function updateContinueButton(gameId?: string): void {
+  const id = gameId ?? current?.id;
+  const saved = id === undefined ? null : runSaveFor(id).read();
+  continueRun.hidden = saved === null;
+  continueRun.textContent =
+    saved === null ? 'Continuar' : `Continuar · checkpoint ${saved.tick}`;
+  continueRun.dataset.game = saved === null ? '' : (id ?? '');
+}
+
+function endRunSession(): void {
+  runSessionUnsubscribe?.();
+  runSessionUnsubscribe = undefined;
+}
+
+function endRunResult(): void {
+  runResultUnsubscribe?.();
+  runResultUnsubscribe = undefined;
+  runResult.hidden = true;
+}
+
+function showRunResult(detail: string): void {
+  runResultDetail.textContent = detail;
+  runResult.hidden = false;
+  runResultRetry.focus();
+}
+
+function saveRunCheckpoint(gameId: string): void {
+  runSaveFor(gameId).write({
+    seed: activeSeed,
+    tick: simulation.clock.tick,
+    hash: simulation.hash(),
+    snapshot: simulation.snapshot(),
+  });
+  updateContinueButton(gameId);
+}
+
+function resumeSavedRun(): void {
+  const game = current;
+  if (game === undefined) return;
+  const saved = runSaveFor(game.id).read();
+  if (saved === null) return;
+  mount(game, saved.seed, { resume: saved });
+}
+
+function dawnOwned(): boolean {
+  return tetrisCampaign.economy.owns('theme.dawn');
+}
+
+/** El tema comprado tiñe toda la vitrina, no solo el tablero de Tetris. */
+function applyCampaignTheme(): void {
+  const root = document.documentElement;
+  if (dawnOwned()) root.dataset.campaignTheme = 'dawn';
+  else delete root.dataset.campaignTheme;
+}
+
+function persistCampaign(): void {
+  campaignStore.save(tetrisCampaign);
+  applyCampaignTheme();
+  renderCampaign();
+}
+
+function renderCampaign(): void {
+  const model = campaignPanel(tetrisCampaign);
+  campaignSection.hidden = false;
+  campaignProgress.textContent = `${model.completed} de ${model.total} niveles`;
+  campaignBar.style.width =
+    model.total === 0 ? '0%' : `${Math.round((model.completed / model.total) * 100)}%`;
+  campaignCredits.textContent = `${model.credits} créditos`;
+
+  campaignLevels.replaceChildren(
+    ...model.levels.map((level) => {
+      const item = document.createElement('li');
+      const state = level.completed
+        ? 'done'
+        : level.active
+          ? 'active'
+          : level.unlocked
+            ? 'open'
+            : 'locked';
+      item.dataset.state = state;
+      const label = level.completed
+        ? 'completado'
+        : level.active
+          ? 'en curso'
+          : level.unlocked
+            ? 'disponible'
+            : 'bloqueado';
+      item.textContent = `${level.title} · ${label}`;
+      return item;
+    }),
+  );
+  campaignMissions.replaceChildren(
+    ...model.missions.map((mission) => {
+      const item = document.createElement('li');
+      item.dataset.done = String(mission.completed);
+      item.textContent = `${mission.title}: ${Math.min(mission.progress, mission.target)}/${mission.target}`;
+      return item;
+    }),
+  );
+  const SHOP_LABELS: Readonly<Record<string, string>> = {
+    'mode.marathon': 'Modo maratón',
+    'skin.neon': 'Piezas neón',
+    'theme.dawn': 'Tema amanecer',
+  };
+  const available = new Set(tetrisCampaign.economy.available().map((item) => item.id));
+  campaignShop.replaceChildren(
+    ...tetrisCampaign.economy.items().map((item) => {
+      const entry = document.createElement('li');
+      entry.className = 'campaign__shop-item';
+      const label = document.createElement('span');
+      label.textContent = SHOP_LABELS[item.id] ?? item.id;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'toolbar-button';
+      button.dataset.item = item.id;
+      const owned = tetrisCampaign.economy.owns(item.id);
+      const unlocked = available.has(item.id);
+      button.disabled = owned || !unlocked || !tetrisCampaign.economy.canAfford(item.cost);
+      button.textContent = owned
+        ? 'Comprado'
+        : unlocked
+          ? `Comprar · ${item.cost}`
+          : 'Bloqueado';
+      button.addEventListener('click', () => {
+        if (tetrisCampaign.economy.buy(item.id)) persistCampaign();
+      });
+      entry.append(label, button);
+      return entry;
+    }),
+  );
+  campaignPlay.disabled = model.nextId === null;
+  campaignPlay.textContent =
+    model.nextId === null ? 'Campaña completada' : `Jugar: ${model.nextTitle}`;
+}
+
+function endCampaignSession(): void {
+  if (campaignSession === undefined) return;
+  campaignSession.unsubscribe();
+  campaignSession = undefined;
+  campaignStore.save(tetrisCampaign);
+  renderCampaign();
+}
+
+function startCampaignLevel(): void {
+  const levelId = tetrisCampaign.progress().next ?? tetrisCampaign.active();
+  if (levelId === null) return;
+  const game = findGame('tetris') as GameDefinition<object> | undefined;
+  if (game === undefined) return;
+  const run = tetrisCampaign.start(levelId);
+  const cosmetics: Record<string, string> = {};
+  if (tetrisCampaign.economy.owns('skin.neon')) cosmetics.skin = 'neon';
+  if (tetrisCampaign.economy.owns('theme.dawn')) cosmetics.theme = 'dawn';
+  const withCosmetics: RunConfig = {
+    ...run,
+    params: { ...run.params, ...cosmetics },
+  };
+  persistCampaign();
+  mount(game, freshSeed(), { runConfig: withCosmetics, campaignLevel: levelId });
+}
 
 function initialTheme(): Theme {
   const fromDom = document.documentElement.dataset.theme;
@@ -324,6 +576,7 @@ let renderer: CanvasRenderer | undefined;
 let host: InputHost | undefined;
 let paused = false;
 let lastTick = 0;
+let lastHashTick = -1;
 /** Acciones de gestos que el host no conoce (double tap táctil), de un tick. */
 let queuedActions: ActionName[] = [];
 
@@ -371,7 +624,7 @@ function drawWithoutRender(
   target.fillStyle = '#080a12';
   target.fillRect(0, 0, width, height);
   target.fillStyle = '#9aa3bd';
-  target.font = '15px ui-monospace, monospace';
+  target.font = '15px "Press Start 2P", monospace';
   target.textAlign = 'center';
   target.fillText('Este juego corre en modo lógica; render en preparación.', width / 2, height / 2);
   target.textAlign = 'left';
@@ -392,7 +645,23 @@ function paint(): void {
     simulation.services.get<ParticleSystem>(PARTICLES_SERVICE).draw(renderer.ctx);
   }
   renderer.end();
-  hashOutput.textContent = simulation.hash();
+  const tick = simulation.clock.tick;
+  // El HUD no necesita hashear todo el estado 60 veces por segundo.
+  if (lastHashTick < 0 || tick - lastHashTick >= 15) {
+    lastHashTick = tick;
+    hashOutput.textContent = simulation.hash();
+  }
+  maybeAutosave(tick);
+}
+
+function maybeAutosave(tick: number): void {
+  if (current === undefined || paused || campaignSession !== undefined) return;
+  if (onlineClient !== undefined || stage.hidden) return;
+  if (tick - lastAutosaveTick < AUTOSAVE_TICKS) return;
+  const state = simulation.state as { over?: unknown };
+  if (state.over === true) return;
+  lastAutosaveTick = tick;
+  saveRunCheckpoint(current.id);
 }
 
 function updateLetterboxData(): void {
@@ -560,6 +829,10 @@ function connectOnline(): void {
 }
 
 function showHub(message = 'Vitrina de juegos'): void {
+  endCampaignSession();
+  endRunSession();
+  endRunResult();
+  updateContinueButton();
   disconnectOnline();
   onlinePanel.hidden = true;
   onlineToggle.setAttribute('aria-expanded', 'false');
@@ -578,11 +851,21 @@ function showHub(message = 'Vitrina de juegos'): void {
   // La vitrina se construye al volver a ella, no al abrir un juego: las
   // miniaturas ya están cacheadas por id, así que reentrar es barato.
   renderGrid(search.value);
+  renderCampaign();
   document.title = `Arcade Engine · ${GAMES.length} juegos`;
   status.textContent = message;
 }
 
-function mount(game: GameDefinition<object>, seed: number): void {
+interface MountOptions {
+  readonly runConfig?: RunConfig;
+  readonly campaignLevel?: string;
+  readonly resume?: RunSnapshot<object>;
+}
+
+function mount(game: GameDefinition<object>, seed: number, options: MountOptions = {}): void {
+  endCampaignSession();
+  endRunSession();
+  endRunResult();
   disconnectOnline();
   host?.detach();
   current = game;
@@ -591,8 +874,92 @@ function mount(game: GameDefinition<object>, seed: number): void {
     seed,
     difficulty,
     plugins: pluginsFor(game),
+    ...(options.runConfig === undefined ? {} : { runConfig: options.runConfig }),
   });
+
+  if (options.resume !== null && options.resume !== undefined) {
+    try {
+      simulation.restore(options.resume.snapshot as SimulationSnapshot<object>);
+    } catch {
+      status.textContent = 'No se pudo continuar la partida guardada';
+    }
+  }
+
+  if (options.campaignLevel !== undefined) {
+    const levelId = options.campaignLevel;
+    const goal = tetrisLevelLinesGoal(levelId);
+    const fanout = simulation.services.get<EventFanout>(EVENT_FANOUT_SERVICE);
+    const session = { levelId, lines: 0, goal, done: false, unsubscribe: (): void => undefined };
+    session.unsubscribe = fanout.subscribe((events) => {
+      let changed = false;
+      for (const event of events) {
+        if (event.type !== 'lineClear' && event.type !== 'tetris') continue;
+        if (event.type === 'lineClear') {
+          const payload = event.payload as { cleared?: unknown } | null;
+          if (typeof payload?.cleared === 'number' && Number.isFinite(payload.cleared)) {
+            session.lines += payload.cleared;
+          }
+        }
+        tetrisCampaign.record({ type: event.type, payload: event.payload });
+        if (!session.done && session.lines >= goal) {
+          session.done = true;
+          const completion = tetrisCampaign.complete(levelId);
+          const levelTitle = tetrisCampaign.graph.get(levelId)?.title ?? levelId;
+          status.textContent =
+            completion.next === null
+              ? 'Campaña de Tetris completada'
+              : `Nivel superado: ${levelTitle}`;
+        }
+        changed = true;
+      }
+      if (changed) persistCampaign();
+    });
+    campaignSession = session;
+  }
+
+  if (game.id === 'gta2d') {
+    const fanout = simulation.services.get<EventFanout>(EVENT_FANOUT_SERVICE);
+    runResultUnsubscribe = fanout.subscribe((events) => {
+      for (const event of events) {
+        if (event.type !== 'busted') continue;
+        const state = simulation.state as { score?: number; checkpoints?: number; wanted?: number };
+        const score = typeof state.score === 'number' ? state.score : 0;
+        const deliveries = typeof state.checkpoints === 'number' ? state.checkpoints : 0;
+        const wanted = typeof state.wanted === 'number' ? state.wanted : 0;
+        showRunResult(
+          `${score} puntos · ${deliveries} ${deliveries === 1 ? 'entrega' : 'entregas'} · ${wanted} ${wanted === 1 ? 'estrella' : 'estrellas'}`,
+        );
+        status.textContent = 'Capturado por la policía';
+      }
+    });
+  }
+
+  const checkpointEvent = CHECKPOINT_EVENTS[game.id];
+  const fanout = simulation.services.get<EventFanout>(EVENT_FANOUT_SERVICE);
+  runSessionUnsubscribe = fanout.subscribe((events) => {
+    for (const event of events) {
+      if (event.type === checkpointEvent) {
+        saveRunCheckpoint(game.id);
+      } else if (event.type === 'gameOver' || event.type === 'win' || event.type === 'lose' || event.type === 'crash') {
+        // En GTA 2D, 'crash' es un impacto de vehículo (juice), no fin de
+        // partida; 'gameOver' llega con 'busted' y ya muestra su panel.
+        if (game.id === 'gta2d' && event.type !== 'gameOver') {
+          continue;
+        }
+        runSaveFor(game.id).clear();
+        updateContinueButton(game.id);
+        if (game.id !== 'gta2d') {
+          const state = simulation.state as { score?: number };
+          const score = typeof state.score === 'number' ? state.score : null;
+          showRunResult(score === null ? 'Partida terminada' : `Puntuación: ${score}`);
+          status.textContent = `${game.meta.title} terminado · pulsa Reintentar`;
+        }
+      }
+    }
+  });
+  lastAutosaveTick = -1;
   lastTick = 0;
+  lastHashTick = -1;
   paused = false;
   queuedActions = [];
 
@@ -600,7 +967,7 @@ function mount(game: GameDefinition<object>, seed: number): void {
   renderer = createCanvasRenderer(canvas, {
     width: viewport.width,
     height: viewport.height,
-    background: '#080a12',
+    background: dawnOwned() ? '#2a1226' : '#080a12',
   });
   canvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
   // El CSS limita la altura del lienzo al viewport; estas variables mantienen
@@ -642,6 +1009,12 @@ function mount(game: GameDefinition<object>, seed: number): void {
         else loop.resume();
         status.textContent = paused ? `${title} en pausa` : `Juego activo: ${title}`;
       } else if (action === 'restart') {
+        // En campaña se reinicia el nivel activo, no una partida arcade suelta.
+        if (campaignSession !== undefined) {
+          startCampaignLevel();
+          status.textContent = `${title} reiniciado en campaña`;
+          return;
+        }
         // Re-montaje real: misma semilla, tick 0 y hash inicial recalculado.
         const restarted = current;
         const restartedSeed = activeSeed;
@@ -653,6 +1026,7 @@ function mount(game: GameDefinition<object>, seed: number): void {
     },
   });
   host.attach();
+  updateContinueButton(game.id);
   ensureLoop();
 }
 
@@ -688,6 +1062,16 @@ function syncRoute(): void {
 }
 
 themeButton.addEventListener('click', () => applyTheme(nextTheme(theme), true));
+runResultRetry.addEventListener('click', () => {
+  const game = current;
+  if (game === undefined) return;
+  mount(game, activeSeed);
+  status.textContent = `Reintento de ${game.meta.title} · semilla ${activeSeed}`;
+});
+runResultClose.addEventListener('click', () => {
+  runResult.hidden = true;
+  status.textContent = 'Resultado cerrado';
+});
 copySeedButton.addEventListener('click', () => {
   const url = location.href;
   const clipboard = globalThis.navigator?.clipboard;
@@ -747,12 +1131,17 @@ window.addEventListener('resize', () => refreshViewport());
 search.addEventListener('input', () => renderGrid(search.value));
 difficultySelect.addEventListener('change', () => {
   difficulty = parseDifficulty(difficultySelect.value);
-  if (current !== undefined && !stage.hidden) mount(current, activeSeed);
+  if (campaignSession !== undefined) startCampaignLevel();
+  else if (current !== undefined && !stage.hidden) mount(current, activeSeed);
 });
 back.addEventListener('click', () => {
   location.hash = '';
 });
+campaignPlay.addEventListener('click', startCampaignLevel);
+continueRun.addEventListener('click', resumeSavedRun);
 window.addEventListener('hashchange', syncRoute);
 
 applyTheme(theme);
+applyCampaignTheme();
+renderCampaign();
 syncRoute();

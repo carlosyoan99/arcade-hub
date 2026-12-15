@@ -5,6 +5,7 @@ import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 import { COLLISION_SERVICE, type CollisionService } from '../../sim/collision.js';
 
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const QBERT = {
   maxK: 6,
   stepX: 86,
@@ -550,7 +551,7 @@ export const qbertGame = defineGame<QbertState>({
     const hh = QBERT.stepY * 0.34;
     ctx.save();
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#060713';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, W, H);
 
     for (const cube of state.cubes) {
@@ -573,7 +574,10 @@ export const qbertGame = defineGame<QbertState>({
       ctx.lineTo(x, y + hh + 10);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = cube.colored ? '#ff3fa4' : '#173a63';
+      const qcolor = cube.colored ? ARCADE_PALETTE.rose : '#173a63';
+      ctx.shadowColor = qcolor;
+      ctx.shadowBlur = cube.colored ? 10 : 4;
+      ctx.fillStyle = qcolor;
       ctx.beginPath();
       ctx.moveTo(x, y - hh);
       ctx.lineTo(x + hw, y);
@@ -581,7 +585,8 @@ export const qbertGame = defineGame<QbertState>({
       ctx.lineTo(x - hw, y);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = cube.colored ? '#ffb3dd' : '#3f8fc4';
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = cube.colored ? ARCADE_PALETTE.rose : '#3f8fc4';
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
@@ -589,15 +594,15 @@ export const qbertGame = defineGame<QbertState>({
     for (const powerup of [state.disc, state.boost]) {
       if (powerup === null) continue;
       const pos = cubePos(powerup.k, powerup.i);
-      ctx.fillStyle = powerup === state.disc ? '#ffc857' : '#5ef2ff';
+      ctx.fillStyle = powerup === state.disc ? ARCADE_PALETTE.points : ARCADE_PALETTE.cyan;
       ctx.fillRect(pos.x - 7, pos.y - 7, 14, 14);
-      ctx.fillStyle = '#060713';
+      ctx.fillStyle = ARCADE_PALETTE.bg;
       ctx.fillRect(pos.x - 3, pos.y - 3, 6, 6);
     }
 
     for (const hopper of [state.coily, ...state.slick]) {
       if (hopper === null || hopper.dead) continue;
-      const color = hopper.kind === 'coily' ? '#b06bff' : '#ff5f9e';
+      const color = hopper.kind === 'coily' ? ARCADE_PALETTE.fuchsia : ARCADE_PALETTE.rose;
       ctx.fillStyle = color;
       if (hopper.kind === 'coily') {
         for (let i = 2; i >= 0; i--) {
@@ -611,35 +616,35 @@ export const qbertGame = defineGame<QbertState>({
         ctx.fill();
         ctx.fillRect(hopper.x - 15, hopper.y - 19, 30, 4);
       }
-      ctx.fillStyle = '#f5f8ff';
+      ctx.fillStyle = ARCADE_PALETTE.ink;
       ctx.fillRect(hopper.x - 6, hopper.y - 5, 4, 4);
       ctx.fillRect(hopper.x + 2, hopper.y - 5, 4, 4);
     }
 
     if (state.alive) {
-      ctx.fillStyle = '#ffc857';
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.beginPath();
       ctx.arc(state.x, state.y, 15, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#5ef2ff';
+      ctx.fillStyle = ARCADE_PALETTE.cyan;
       ctx.beginPath();
       ctx.moveTo(state.x - 7, state.y - 4);
       ctx.lineTo(state.x + 12, state.y + 1);
       ctx.lineTo(state.x - 7, state.y + 6);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#060713';
+      ctx.fillStyle = ARCADE_PALETTE.bg;
       ctx.fillRect(state.x - 7, state.y - 11, 4, 4);
       ctx.fillRect(state.x + 1, state.y - 11, 4, 4);
       if (state.inv > 0) {
-        ctx.strokeStyle = '#5ef2ff';
+        ctx.strokeStyle = ARCADE_PALETTE.cyan;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(state.x, state.y, 21, 0, Math.PI * 2);
         ctx.stroke();
       }
     } else {
-      ctx.strokeStyle = '#ff3fa4';
+      ctx.strokeStyle = ARCADE_PALETTE.rose;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(state.x - 10, state.y - 10);
@@ -651,10 +656,10 @@ export const qbertGame = defineGame<QbertState>({
 
     ctx.fillStyle = 'rgba(6,7,19,0.88)';
     ctx.fillRect(0, H - 24, W, 24);
-    ctx.fillStyle = '#5ef2ff';
-    ctx.font = '15px monospace';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
+    ctx.font = '15px "Press Start 2P", monospace';
     ctx.fillText(`Q*BERT  L${state.level}  x${state.lives}  ${String(state.score).padStart(6, '0')}`, 10, H - 7);
-    ctx.fillStyle = '#ffc857';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     const colored = state.cubes.reduce((sum, cube) => sum + (cube.colored ? 1 : 0), 0);
     ctx.fillText(`${colored}/${state.cubes.length}`, W - 90, H - 7);
     ctx.restore();

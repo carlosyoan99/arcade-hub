@@ -1,6 +1,6 @@
 # Informe — características a implementar (juegos y HUB)
 
-> 27-nov-2026 · Actualizado 28-nov-2026 · **Plan previo a cualquier cambio de código.** El ciclo actual es `0.3.0-beta.0` (auditoría final antes de `rc`).
+> 27-nov-2026 · Actualizado 28-nov-2026 · **Plan previo a cualquier cambio de código.** El ciclo actual es `0.3.1-beta.0` (auditoría final antes de `rc`).
 > Fuentes: código legacy en git (`a8a8093^:games/<id>/script.js`), `docs/Arcade Hub — investigación completa.md`, implementación actual `engine/src/games/<id>/game.ts`, HUB actual y sus audits en `docs/auditoria/`.
 
 ## 1. Resumen ejecutivo
@@ -115,7 +115,7 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 
 **Regresiones del usuario cerradas:** ajuste a pantalla y pantalla completa (`2a4e303`), capturas de los 32 juegos (`4b91c49`, `2a4e303`), temas claro/oscuro/retro (`2a4e303`), bindings que hacían inalcanzables acciones básicas — hard drop, hold, turbo, armas, diagonales, cartas — (`2a4e303`), y pérdidas de mecánicas por juego (`916aa55`, `ef9e2a0`, `bde70e8`, `74b1da8`, `4b15b79`).
 
-**Valoración histórica (28-nov-2026):** no se promocionó a `rc`. La versión pasó a **`0.3.0-beta.0`** para una auditoría final. De los cinco puntos abiertos, los puntos 2, 3 y 4 están cerrados con evidencia; los puntos 1 y 5 fueron aprobados por el usuario:
+**Valoración histórica (28-nov-2026):** no se promocionó a `rc`. La versión pasó a **`0.3.1-beta.0`** para una auditoría final. De los cinco puntos abiertos, los puntos 2, 3 y 4 están cerrados con evidencia; los puntos 1 y 5 fueron aprobados por el usuario:
 1. P2 humano de Puyo Puyo: **APROBADO DIFERIR A v1.1** (28-nov-2026). Requiere enrutado de entrada por slot en el host y `rules.winner` de dos jugadores, fuera del contrato actual del juego; añadir acciones `p2*` sin bindings repetiría el P0 ya corregido. Se mantiene `players:[1]` con CPU.
 2. Letterbox estricto por juego: **CERRADO** (`5bb9a6d`) — `GAME_VIEWPORTS` y `viewportFor(id)` en `engine/src/games/index.ts` declaran los 32 mundos lógicos (Pong 960×600, Flappy 480×640, Centipede 640×480, etc.; cada entrada cita la constante exportada o las líneas del `render` que la verifican). `engine/demo/main.ts` usa ese viewport al crear `createCanvasRenderer` y al capturar miniaturas; `captureThumbnail` acepta la opción `viewport` y escala sin deformar con `computeLetterbox`. Evidencia: `npm test` **41 archivos / 454 tests** en verde (nuevos tests de los 32 viewports y del viewport en miniaturas); `npm run test:e2e` **19/19** en Firefox (nuevo caso `#game/pong` 960×600 y `#game/flappy` 480×640; letterbox y fullscreen de Pong ajustados); `npm run typecheck` limpio; `npm run build:hub` OK; golden hash intacto.
 3. Reglas de logros por juego: **CERRADO** — `engine/src/game/achievement-rules.ts` declara 62 reglas para los 32 títulos; `installAchievements()` cablea el `progressTrackingPlugin` con esas reglas en `engine/demo/main.ts` (evidencia detallada abajo).
@@ -136,7 +136,7 @@ mecánicas originales (`script.js:NN`), estado migrado (`game.ts:NN`), regresion
 
 Las reglas que sustituyen un logro legacy no expresable con `AchievementRule` (sin evento de "salto", "muerte", "perfección" o tiempo) llevan `description` con la aproximación en el archivo de reglas y se listan como **por verificar** en el informe de entrega; ninguna inventa eventos: todas usan eventos reales del juego correspondiente.
 
-## 8. Ciclo `0.3.0-beta.0` — auditoría final (29-nov-2026)
+## 8. Ciclo `0.3.1-beta.0` — auditoría final (29-nov-2026)
 
 Cuatro auditorías en `docs/auditoria/beta-03-*.md` (estático, runtime, red, docs/CI). Estado de cierre:
 
@@ -149,7 +149,7 @@ Cuatro auditorías en `docs/auditoria/beta-03-*.md` (estático, runtime, red, do
 | R5/R6 espectadores ilimitados y salas sin TTL | ✅ corregido: tope 8, heartbeat y `prune()` |
 | P1-1 canvas bajo el pliegue a 1280×800 | ✅ corregido: `max-height`, CSS `:has`, sin scroll vertical |
 | P1-2/P1-3 táctil incompleto en 9 juegos | ✅ corregido: 44 botones táctiles, 9 juegos, E2E dedicada |
-| A-01/A-02 versiones y P0 obsoletos en docs | ✅ corregido: `0.3.0-beta.0`, banner histórico en `hub-y-estandar.md` |
+| A-01/A-02 versiones y P0 obsoletos en docs | ✅ corregido: `0.3.1-beta.0`, banner histórico en `hub-y-estandar.md` |
 | A-03/A-04 CI podía publicar con E2E rojo y publicaba todo el repo | ✅ corregido: E2E como gate en `deploy.yml` y artefacto `site/` mínimo |
 | Estático: snapshot de progresión incompleto | ✅ corregido: `rngState` y `ddaSamples` en `snapshot/restore` con test de divergencia |
 | Estático: `hash()` ignoraba progresión/acciones/timers | ✅ corregido: envelope hasheado; golden actualizado a `2e062b88-168` (cambio intencional, documentado) |
@@ -159,4 +159,4 @@ Cuatro auditorías en `docs/auditoria/beta-03-*.md` (estático, runtime, red, do
 
 **Evidencia final:** 468 tests Vitest (42 archivos), 18 servidor, 2 protocolo, 23 E2E, `typecheck` limpio, builds OK, working tree limpio.
 
-**Valoración final presentada al usuario (28-nov-2026):** las cinco cuestiones abiertas están cerradas o aprobadas (Puyo P2 diferido a v1.1; prueba online ampliada a 36 000 ticks), y las regresiones originales están verificadas. La versión pasó a **`0.3.0-beta.0`** para una última auditoría; no se promociona a `rc` sin la aprobación explícita del usuario tras esa auditoría.
+**Valoración final presentada al usuario (28-nov-2026):** las cinco cuestiones abiertas están cerradas o aprobadas (Puyo P2 diferido a v1.1; prueba online ampliada a 36 000 ticks), y las regresiones originales están verificadas. La versión pasó a **`0.3.1-beta.0`** para una última auditoría; no se promociona a `rc` sin la aprobación explícita del usuario tras esa auditoría.

@@ -5,6 +5,7 @@ import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 import { COLLISION_SERVICE, type CollisionService, type AABB } from '../../sim/collision.js';
 
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const DK = {
   width: 480,
   height: 540,
@@ -620,23 +621,26 @@ export const donkeyKongGame = defineGame<DkState>({
     const H = DK.height;
     ctx.save();
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, W, H);
 
     for (const [px, py, w, h] of PLATFORM_DEFS) {
       const x = px * tile;
       const y = py * tile;
-      ctx.fillStyle = '#17325c';
+      ctx.fillStyle = ARCADE_PALETTE.line;
       ctx.fillRect(x, y, w * tile, h * tile);
-      ctx.fillStyle = '#5ef2ff';
+      ctx.shadowColor = ARCADE_PALETTE.cyan;
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = ARCADE_PALETTE.cyan;
       ctx.fillRect(x, y, w * tile, 3);
+      ctx.shadowBlur = 0;
     }
 
     for (const [lx, base, height] of LADDER_DEFS) {
       const x = lx * tile + tile / 2;
       const top = (base - height + 1) * tile;
       const bottom = (base + 1) * tile;
-      ctx.strokeStyle = '#ff8a3d';
+      ctx.strokeStyle = ARCADE_PALETTE.points;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(x - 10, top);
@@ -651,35 +655,35 @@ export const donkeyKongGame = defineGame<DkState>({
     }
 
     for (const barrier of state.barriers) {
-      ctx.fillStyle = '#ff3fa4';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillRect(barrier.x, barrier.y, barrier.w, barrier.h);
       if (barrier.gapW > 0) {
-        ctx.fillStyle = '#05060f';
+        ctx.fillStyle = ARCADE_PALETTE.bg;
         ctx.fillRect(barrier.gapX, barrier.y - 2, barrier.gapW, barrier.h + 4);
       }
     }
     for (const elevator of state.elevators) {
-      ctx.fillStyle = '#5ef2ff';
+      ctx.fillStyle = ARCADE_PALETTE.cyan;
       ctx.fillRect(elevator.x, elevator.y, elevator.w, elevator.h);
-      ctx.fillStyle = '#17325c';
+      ctx.fillStyle = ARCADE_PALETTE.line;
       ctx.fillRect(elevator.x + 3, elevator.y + 3, elevator.w - 6, elevator.h - 6);
     }
 
     if (!state.hammerTaken) {
-      ctx.fillStyle = '#ffc857';
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.fillRect(5 * tile + 6, 6 * tile + 4, tile * 0.8 - 12, 7);
       ctx.fillRect(5 * tile + tile * 0.4 - 3, 6 * tile - 18, 6, 24);
     }
 
-    ctx.fillStyle = '#b06bff';
+    ctx.fillStyle = ARCADE_PALETTE.fuchsia;
     ctx.beginPath();
     ctx.arc(6.5 * tile, tile * 1.35, tile * 0.72, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffc857';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.fillRect(6.5 * tile - 18, tile * 1.35 - 4, 36, 8);
 
     for (const barrel of state.barrels) {
-      ctx.fillStyle = '#ffc857';
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.beginPath();
       ctx.arc(barrel.x, barrel.y, DK.barrelRadius, 0, Math.PI * 2);
       ctx.fill();
@@ -691,7 +695,7 @@ export const donkeyKongGame = defineGame<DkState>({
       ctx.stroke();
     }
     for (const fire of state.fires) {
-      ctx.fillStyle = '#ff3fa4';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.beginPath();
       ctx.moveTo(fire.x + fire.w / 2, fire.y - 5);
       ctx.lineTo(fire.x + fire.w, fire.y + fire.h);
@@ -700,15 +704,15 @@ export const donkeyKongGame = defineGame<DkState>({
       ctx.fill();
     }
 
-    ctx.fillStyle = '#ff4d5e';
+    ctx.fillStyle = ARCADE_PALETTE.rose;
     ctx.fillRect(state.x, state.y + 8, state.w, state.h - 8);
-    ctx.fillStyle = '#5ef2ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillRect(state.x + 3, state.y, state.w - 6, 12);
-    ctx.fillStyle = '#f5f8ff';
+    ctx.fillStyle = ARCADE_PALETTE.ink;
     ctx.fillRect(state.x + 4, state.y + 3, 4, 4);
     ctx.fillRect(state.x + state.w - 8, state.y + 3, 4, 4);
     if (state.hammerActive) {
-      ctx.strokeStyle = '#ffc857';
+      ctx.strokeStyle = ARCADE_PALETTE.points;
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.arc(state.x + state.w / 2, state.y + 4, 22, -0.9, 0.9);
@@ -717,10 +721,10 @@ export const donkeyKongGame = defineGame<DkState>({
 
     ctx.fillStyle = 'rgba(5,6,15,0.88)';
     ctx.fillRect(0, H - 24, W, 24);
-    ctx.fillStyle = '#5ef2ff';
-    ctx.font = '14px monospace';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
+    ctx.font = '14px "Press Start 2P", monospace';
     ctx.fillText(`DK  L${state.level}  x${state.lives}  ${String(state.score).padStart(6, '0')}`, 8, H - 8);
-    ctx.fillStyle = '#ffc857';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.fillText(`T${Math.max(0, Math.ceil(state.timeLeft))}`, W - 48, H - 8);
     ctx.restore();
   },

@@ -4,6 +4,7 @@ import { defineGame } from '../../game/contract.js';
 import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const PUYO = {
   cols: 6,
   rows: 12,
@@ -445,16 +446,20 @@ export const puyoGame = defineGame<PuyoState>({
     const panelX = boardW + 20;
     const panelW = 180;
     const width = panelX + panelW;
-    const colors = ['#ff4d6d', '#ffd166', '#4ade80', '#4cc9f0'];
+    const colors = [ARCADE_PALETTE.rose, ARCADE_PALETTE.points, ARCADE_PALETTE.primary, '#4cc9f0'];
     ctx.clearRect(0, 0, width, boardH);
-    ctx.fillStyle = '#070b1c';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, width, boardH);
 
     const puyo = (x: number, y: number, r: number, value: number): void => {
-      ctx.fillStyle = value === PUYO.garbage ? '#64748b' : colors[value] ?? colors[0]!;
+      const pcolor = value === PUYO.garbage ? ARCADE_PALETTE.muted : colors[value] ?? colors[0]!;
+      ctx.shadowColor = pcolor;
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = pcolor;
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(255,255,255,0.38)';
       ctx.beginPath();
       ctx.arc(x - r * 0.3, y - r * 0.35, r * 0.22, 0, Math.PI * 2);
@@ -480,8 +485,8 @@ export const puyoGame = defineGame<PuyoState>({
 
     // Panel del rival: tablero CPU en miniatura para hacer legible la presión de basura.
     const mini = 14;
-    ctx.font = 'bold 13px monospace';
-    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 13px "Press Start 2P", monospace';
+    ctx.fillStyle = ARCADE_PALETTE.muted;
     ctx.fillText('CPU', panelX + 8, 20);
     ctx.fillStyle = 'rgba(15,23,42,0.85)';
     ctx.fillRect(panelX + 8, 30, PUYO.cols * mini, PUYO.rows * mini);
@@ -500,15 +505,15 @@ export const puyoGame = defineGame<PuyoState>({
       }
     }
 
-    ctx.fillStyle = '#94a3b8';
+    ctx.fillStyle = ARCADE_PALETTE.muted;
     ctx.fillText('PAR', panelX + 8, 254);
     puyo(panelX + 34, 282, 13, state.pair[0]!);
     puyo(panelX + 64, 282, 13, state.pair[1]!);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = 'bold 13px monospace';
+    ctx.fillStyle = ARCADE_PALETTE.ink;
+    ctx.font = 'bold 13px "Press Start 2P", monospace';
     ctx.fillText(`PTS ${state.score}`, panelX + 8, boardH - 72);
     ctx.fillText(`LV ${state.level}  CH ${state.maxChain}`, panelX + 8, boardH - 52);
-    ctx.fillStyle = state.garbageQueue > 0 ? '#fb7185' : '#475569';
+    ctx.fillStyle = state.garbageQueue > 0 ? ARCADE_PALETTE.rose : ARCADE_PALETTE.line;
     ctx.fillText(`BASURA ${state.garbageQueue}`, panelX + 8, boardH - 32);
   },
 

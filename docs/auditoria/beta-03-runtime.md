@@ -1,4 +1,4 @@
-# Auditoría runtime del HUB — v0.3.0-beta.0
+# Auditoría runtime del HUB — v0.3.1-beta.0
 
 > 28-nov-2026 · **Auditoría de solo lectura** (único archivo escrito en el repo: este informe).
 > Alcance: HUB publicado (`index.html` + `assets/` generados), los 32 juegos en `#game/<id>?seed=12345`,

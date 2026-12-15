@@ -1,6 +1,7 @@
 /** Modelo puro del HUB: filtrado, formato de tarjeta y rutas. Sin DOM ni reloj. */
 
 import type { ActionName } from '../core/types.js';
+import type { Campaign } from '../game/campaign.js';
 import type { GameDefinition, GameMode } from '../game/contract.js';
 import type { BindingMap } from '../input/bindings.js';
 import type { StorageSchema } from '../store/storage.js';
@@ -54,7 +55,75 @@ const MODE_LABELS: Readonly<Record<GameMode, string>> = {
   vsAI: 'vs IA',
   online: 'online',
   demo: 'demo',
+  campaign: 'campaña',
+  season: 'temporada',
+  roadtrip: 'road trip',
 };
+
+export interface CampaignLevelModel {
+  readonly id: string;
+  readonly title: string;
+  readonly completed: boolean;
+  readonly unlocked: boolean;
+  readonly active: boolean;
+}
+
+export interface CampaignMissionModel {
+  readonly id: string;
+  readonly title: string;
+  readonly progress: number;
+  readonly target: number;
+  readonly completed: boolean;
+}
+
+export interface CampaignPanelModel {
+  readonly gameId: string;
+  readonly completed: number;
+  readonly total: number;
+  readonly nextId: string | null;
+  readonly nextTitle: string | null;
+  readonly credits: number;
+  readonly levels: readonly CampaignLevelModel[];
+  readonly missions: readonly CampaignMissionModel[];
+}
+
+/**
+ * Vista pura de una campaña para el HUB: progreso de niveles, misiones y
+ * monedero. No toca DOM ni storage; el HUB decide cómo pintarlo.
+ */
+export function campaignPanel(campaign: Campaign): CampaignPanelModel {
+  const progress = campaign.progress();
+  const active = campaign.active();
+  const completed = new Set(progress.completed);
+  const unlocked = new Set(progress.unlocked);
+  const order = campaign.graph.order();
+  return {
+    gameId: campaign.gameId,
+    completed: progress.done,
+    total: progress.total,
+    nextId: progress.next,
+    nextTitle:
+      progress.next === null
+        ? null
+        : (campaign.graph.get(progress.next)?.title ?? progress.next),
+    credits: campaign.economy.state().balance,
+    levels: order.map((id) => ({
+      id,
+      title: campaign.graph.get(id)?.title ?? id,
+      completed: completed.has(id),
+      unlocked: unlocked.has(id),
+      active: active === id,
+    })),
+    missions: campaign.board.state().map((mission) => ({
+      id: mission.id,
+      title:
+        campaign.board.missions.find((entry) => entry.id === mission.id)?.title ?? mission.id,
+      progress: mission.progress,
+      target: mission.target,
+      completed: mission.completed,
+    })),
+  };
+}
 
 /** `[1]` → «1 jug»; `[1, 2]` → «1–2 jug». */
 export function formatPlayers(players: readonly number[]): string {
@@ -210,6 +279,7 @@ const GAME_BINDINGS: Readonly<Record<string, Candidates>> = {
     ArrowDown: ['brake'],
     KeyS: ['brake'],
   },
+  gta2d: { Space: ['handbrake'], KeyE: ['enter'] },
   'cell-swarm': {
     Space: ['split'],
     KeyE: ['eject'],
@@ -354,6 +424,14 @@ export function touchActionsFor(game: GameDefinition<object>): readonly TouchAct
       { action: 'accel', label: 'Acelerar' },
       { action: 'brake', label: 'Frenar' },
       { action: 'turbo', label: 'Turbo' },
+    ],
+    gta2d: [
+      { action: 'up', label: '↑' },
+      { action: 'left', label: '←' },
+      { action: 'down', label: '↓' },
+      { action: 'right', label: '→' },
+      { action: 'enter', label: 'Entrar / bajar' },
+      { action: 'handbrake', label: 'Freno de mano' },
     ],
     // Acciones secundarias: el tap del canvas cubre la primaria (`fire`,
     // `punch`, `jump`) y esta barra cubre el resto del repertorio.

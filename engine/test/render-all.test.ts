@@ -26,8 +26,8 @@ function stubContext(): CanvasRenderingContext2D {
 }
 
 describe('render de todo el catálogo', () => {
-  it('los 32 juegos dibujan sin mutar el estado', () => {
-    expect(GAMES).toHaveLength(32);
+  it('los 33 juegos dibujan sin mutar el estado', () => {
+    expect(GAMES).toHaveLength(33);
     const context = stubContext();
 
     for (const game of GAMES) {

@@ -6,6 +6,7 @@ import { singlePlayerRules } from '../../game/rules.js';
 import type { CollisionService } from '../../sim/collision.js';
 
 /** Asteroids — campo envolvente, inercia, fragmentación y sub-pasos anti-tunneling. */
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const ASTEROIDS = {
   width: 800,
   height: 600,
@@ -75,6 +76,10 @@ export interface AsteroidsState {
   score: number;
   lives: number;
   wave: number;
+  /** Oleadas superadas sin perder una vida: objetivo de ronda. */
+  flawlessWaves: number;
+  /** Vidas al empezar la oleada actual. */
+  livesAtWaveStart: number;
   over: boolean;
   paused: boolean;
   ticks: number;
@@ -135,6 +140,18 @@ function spawnWave(state: AsteroidsState, ctx: StepContext): void {
     if (pattern === 'swarm') {
       asteroid.x = ASTEROIDS.width / 2 + (asteroid.x - ASTEROIDS.width / 2) * 0.4;
       asteroid.y = ASTEROIDS.height / 2 + (asteroid.y - ASTEROIDS.height / 2) * 0.4;
+    }
+    if (pattern === 'ring') {
+      const angle = (i / count) * Math.PI * 2;
+      const radius = Math.min(ASTEROIDS.width, ASTEROIDS.height) * 0.34;
+      asteroid.x = ASTEROIDS.width / 2 + Math.cos(angle) * radius;
+      asteroid.y = ASTEROIDS.height / 2 + Math.sin(angle) * radius;
+    }
+    if (pattern === 'cross') {
+      const arm = i % 4;
+      const offset = 180 + Math.floor(i / 4) * 46;
+      asteroid.x = ASTEROIDS.width / 2 + (arm === 2 ? offset : arm === 3 ? -offset : 0);
+      asteroid.y = ASTEROIDS.height / 2 + (arm === 0 ? offset : arm === 1 ? -offset : 0);
     }
     state.asteroids.push(asteroid);
   }
@@ -212,6 +229,8 @@ function reset(state: AsteroidsState, ctx: StepContext): void {
   state.score = 0;
   state.lives = ASTEROIDS.startLives;
   state.wave = 1;
+  state.flawlessWaves = 0;
+  state.livesAtWaveStart = ASTEROIDS.startLives;
   state.over = false;
   state.paused = false;
   state.ticks = 0;
@@ -262,7 +281,7 @@ export const asteroidsGame = defineGame<AsteroidsState>({
     ],
     pointsPerLevel: 80,
     dda: { enabled: true, window: 360, maxAdjust: 0.08 },
-    patterns: ['split', 'drift', 'swarm'],
+    patterns: ['split', 'drift', 'swarm', 'ring', 'cross'],
     avoidRepeat: 2,
   },
 
@@ -274,6 +293,8 @@ export const asteroidsGame = defineGame<AsteroidsState>({
       score: 0,
       lives: ASTEROIDS.startLives,
       wave: 1,
+      flawlessWaves: 0,
+      livesAtWaveStart: ASTEROIDS.startLives,
       over: false,
       paused: false,
       ticks: 0,
@@ -465,7 +486,14 @@ export const asteroidsGame = defineGame<AsteroidsState>({
 
     // El original solo pasa de oleada cuando no quedan rocas NI platillos.
     if (state.asteroids.length === 0 && state.saucer === null) {
+      if (state.lives === state.livesAtWaveStart) {
+        const bonus = 100 + state.wave * 25;
+        state.flawlessWaves++;
+        state.score += bonus;
+        ctx.emit('flawlessWave', { wave: state.wave, bonus });
+      }
       state.wave++;
+      state.livesAtWaveStart = state.lives;
       state.progress += 40;
       spawnWave(state, ctx);
     }
@@ -501,11 +529,11 @@ export const asteroidsGame = defineGame<AsteroidsState>({
     if (!ctx || typeof ctx.clearRect !== 'function') return;
     ctx.save();
     ctx.clearRect(0, 0, ASTEROIDS.width, ASTEROIDS.height);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, ASTEROIDS.width, ASTEROIDS.height);
 
     // Estrellas fijas con patrón determinista (sin RNG ni reloj).
-    ctx.fillStyle = '#16233a';
+    ctx.fillStyle = ARCADE_PALETTE.line;
     for (let i = 0; i < 48; i++) {
       ctx.fillRect((i * 137) % ASTEROIDS.width, (i * 79) % ASTEROIDS.height, 2, 2);
     }
@@ -525,7 +553,7 @@ export const asteroidsGame = defineGame<AsteroidsState>({
     };
     ctx.lineWidth = 2;
     for (const rock of state.asteroids) {
-      const color = rock.size === 0 ? '#5ef2ff' : rock.size === 1 ? '#38f5a3' : '#ffb347';
+      const color = rock.size === 0 ? ARCADE_PALETTE.cyan : rock.size === 1 ? ARCADE_PALETTE.primary : ARCADE_PALETTE.points;
       drawWrapped(rock.x, rock.y, (px, py) => {
         ctx.strokeStyle = color;
         ctx.beginPath();
@@ -537,12 +565,12 @@ export const asteroidsGame = defineGame<AsteroidsState>({
       });
     }
     for (const bullet of state.bullets) {
-      ctx.fillStyle = bullet.hostile ? '#ff3fa4' : '#ffd166';
+      ctx.fillStyle = bullet.hostile ? ARCADE_PALETTE.rose : ARCADE_PALETTE.points;
       drawWrapped(bullet.x, bullet.y, (px, py) => ctx.fillRect(px - 2, py - 2, 4, 4));
     }
     const saucer = state.saucer;
     if (saucer) {
-      ctx.strokeStyle = '#ffb347';
+      ctx.strokeStyle = ARCADE_PALETTE.points;
       drawWrapped(saucer.x, saucer.y, (px, py) => {
         ctx.beginPath();
         ctx.moveTo(px - 16, py - 4);
@@ -565,7 +593,7 @@ export const asteroidsGame = defineGame<AsteroidsState>({
       ctx.globalAlpha = blink;
       ctx.translate(px, py);
       ctx.rotate(ship.angle);
-      ctx.strokeStyle = '#ff3fa4';
+      ctx.strokeStyle = ARCADE_PALETTE.rose;
       ctx.beginPath();
       ctx.moveTo(16, 0);
       ctx.lineTo(-11, -9);
@@ -573,9 +601,10 @@ export const asteroidsGame = defineGame<AsteroidsState>({
       ctx.lineTo(-11, 9);
       ctx.closePath();
       ctx.stroke();
+      ctx.shadowBlur = 0;
       const speed = Math.hypot(ship.vx, ship.vy);
       if (speed > 40) {
-        ctx.strokeStyle = '#5ef2ff';
+        ctx.strokeStyle = ARCADE_PALETTE.cyan;
         ctx.beginPath();
         ctx.moveTo(-7, -4);
         ctx.lineTo(-16 - speed / 60, 0);
@@ -586,7 +615,7 @@ export const asteroidsGame = defineGame<AsteroidsState>({
     });
     // Destello breve de invulnerabilidad.
     if (state.invuln > 0) {
-      ctx.strokeStyle = '#ffd166';
+      ctx.strokeStyle = ARCADE_PALETTE.points;
       ctx.globalAlpha = 0.3 + 0.25 * Math.sin(state.invuln * 10);
       drawWrapped(ship.x, ship.y, (px, py) => {
         ctx.beginPath();
@@ -596,17 +625,19 @@ export const asteroidsGame = defineGame<AsteroidsState>({
       ctx.globalAlpha = 1;
     }
 
-    ctx.font = '16px monospace';
+    ctx.font = '16px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#5ef2ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`PTS ${state.score}`, 14, 24);
     ctx.fillText(`VIDAS ${state.lives}`, 14, 44);
     ctx.textAlign = 'right';
     ctx.fillText(`OLEADA ${state.wave}`, ASTEROIDS.width - 14, 24);
+    ctx.fillStyle = ARCADE_PALETTE.points;
+    ctx.fillText(`PERFECT ${state.flawlessWaves}`, ASTEROIDS.width - 14, 44);
     if (state.paused || state.over) {
       ctx.textAlign = 'center';
-      ctx.font = 'bold 32px monospace';
-      ctx.fillStyle = '#ff3fa4';
+      ctx.font = 'bold 32px "Press Start 2P", monospace';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillText(state.over ? 'FIN' : 'PAUSA', ASTEROIDS.width / 2, ASTEROIDS.height / 2);
     }
     ctx.restore();

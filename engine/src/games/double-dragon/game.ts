@@ -10,6 +10,7 @@ import type { StepContext } from '../../core/simulation.js';
  * armas (sword/bat/dynamite), vidas y pickups. El D-pad se mantiene con
  * isDown (B5) y las transiciones usan ctx.schedule con generación/pausa (B6).
  */
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const DOUBLE_DRAGON = {
   width: 480,
   height: 320,
@@ -440,42 +441,45 @@ export const doubleDragonGame = defineGame<DragonState>({
       const bh = 34 + (i * 23) % 44;
       ctx.fillStyle = i % 2 === 0 ? '#111a3a' : '#161040';
       ctx.fillRect(bx, groundY - bh, 52, bh);
-      ctx.fillStyle = i % 3 === 0 ? '#ff5cf0' : '#25f4e6';
+      ctx.fillStyle = i % 3 === 0 ? ARCADE_PALETTE.fuchsia : ARCADE_PALETTE.cyan;
       ctx.fillRect(bx + 8, groundY - bh + 10, 6, 8);
       ctx.fillRect(bx + 30, groundY - bh + 10, 6, 8);
     }
     ctx.fillStyle = '#0b1024';
     ctx.fillRect(0, groundY, W, H - groundY);
-    ctx.strokeStyle = '#25f4e6';
+    ctx.shadowColor = ARCADE_PALETTE.cyan;
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = ARCADE_PALETTE.cyan;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, groundY);
     ctx.lineTo(W, groundY);
     ctx.stroke();
+    ctx.shadowBlur = 0;
 
     for (const enemy of state.enemies) {
       if (!enemy.alive) continue;
       const boss = enemy.type === 'boss';
       const color = boss
-        ? '#ff3f6e'
+        ? ARCADE_PALETTE.rose
         : enemy.type === 'soldier'
-          ? '#7df9ff'
+          ? ARCADE_PALETTE.cyan
           : enemy.type === 'thug'
-            ? '#ff9f43'
-            : '#ff5cf0';
+            ? ARCADE_PALETTE.points
+            : ARCADE_PALETTE.fuchsia;
       const ew = boss ? 26 : DOUBLE_DRAGON.playerW;
       const eh = boss ? 38 : DOUBLE_DRAGON.playerH;
-      ctx.fillStyle = enemy.hit > 0 && state.ticks % 6 < 3 ? '#ffffff' : color;
+      ctx.fillStyle = enemy.hit > 0 && state.ticks % 6 < 3 ? ARCADE_PALETTE.white : color;
       ctx.fillRect(enemy.x - ew / 2, enemy.y - eh, ew, eh);
-      ctx.fillStyle = '#050814';
+      ctx.fillStyle = ARCADE_PALETTE.bg;
       ctx.fillRect(enemy.x - ew / 2 + 2, enemy.y - eh + 4, 4, 4);
       ctx.fillRect(enemy.x + ew / 2 - 6, enemy.y - eh + 4, 4, 4);
       ctx.fillStyle = color;
       ctx.fillRect(enemy.x - enemy.facing * 8, enemy.y - eh + 12, 12, 3);
       if (boss || enemy.hp < enemy.maxHp) {
-        ctx.fillStyle = '#1b2440';
+        ctx.fillStyle = ARCADE_PALETTE.bg;
         ctx.fillRect(enemy.x - ew, enemy.y - eh - 9, ew * 2, 4);
-        ctx.fillStyle = '#ff3f6e';
+        ctx.fillStyle = ARCADE_PALETTE.rose;
         ctx.fillRect(enemy.x - ew, enemy.y - eh - 9, ew * 2 * clamp(enemy.hp / Math.max(1, enemy.maxHp), 0, 1), 4);
       }
     }
@@ -483,12 +487,12 @@ export const doubleDragonGame = defineGame<DragonState>({
     for (const pickup of state.pickups) {
       const color =
         pickup.type === 'life'
-          ? '#ff5cf0'
+          ? ARCADE_PALETTE.fuchsia
           : pickup.type === 'sword'
-            ? '#7df9ff'
+            ? ARCADE_PALETTE.cyan
             : pickup.type === 'bat'
-              ? '#ff9f43'
-              : '#ff3f6e';
+              ? ARCADE_PALETTE.points
+              : ARCADE_PALETTE.rose;
       ctx.save();
       ctx.translate(pickup.x, pickup.y);
       ctx.rotate(state.ticks * 0.05);
@@ -501,14 +505,14 @@ export const doubleDragonGame = defineGame<DragonState>({
     const player = state.player;
     const px = player.x;
     const py = player.y;
-    ctx.fillStyle = state.hurtCd > 0 && state.ticks % 8 < 4 ? 'rgba(255, 255, 255, 0.5)' : '#24e6ff';
+    ctx.fillStyle = state.hurtCd > 0 && state.ticks % 8 < 4 ? 'rgba(255, 255, 255, 0.5)' : ARCADE_PALETTE.cyan;
     ctx.fillRect(px - DOUBLE_DRAGON.playerW / 2, py - DOUBLE_DRAGON.playerH, DOUBLE_DRAGON.playerW, DOUBLE_DRAGON.playerH);
-    ctx.fillStyle = '#050814';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(px - 6, py - DOUBLE_DRAGON.playerH + 4, 4, 4);
     ctx.fillRect(px + 2, py - DOUBLE_DRAGON.playerH + 4, 4, 4);
     if (player.weapon !== null) {
       ctx.strokeStyle =
-        player.weapon === 'sword' ? '#7df9ff' : player.weapon === 'bat' ? '#ff9f43' : '#ff3f6e';
+        player.weapon === 'sword' ? ARCADE_PALETTE.cyan : player.weapon === 'bat' ? ARCADE_PALETTE.points : ARCADE_PALETTE.rose;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(px + player.facing * 8, py - DOUBLE_DRAGON.playerH + 12);
@@ -516,7 +520,7 @@ export const doubleDragonGame = defineGame<DragonState>({
       ctx.stroke();
     }
     if (state.attackTimer > DOUBLE_DRAGON.attackCooldown * 0.6) {
-      ctx.strokeStyle = '#ffd166';
+      ctx.strokeStyle = ARCADE_PALETTE.points;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(px + player.facing * 12, py - DOUBLE_DRAGON.playerH + 12, 18, -Math.PI / 3, Math.PI / 3);
@@ -525,25 +529,25 @@ export const doubleDragonGame = defineGame<DragonState>({
 
     ctx.fillStyle = 'rgba(4, 6, 20, 0.82)';
     ctx.fillRect(0, 0, W, 36);
-    ctx.font = '14px ui-monospace, monospace';
+    ctx.font = '14px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#7df9ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(
       `ACTO ${state.act + 1}/${DOUBLE_DRAGON.acts} · ${state.phase === 'boss' ? 'JEFE' : state.phase === 'idle' ? 'ESPERA' : 'CALLE'}`,
       10,
       16,
     );
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#ff5cf0';
+    ctx.fillStyle = ARCADE_PALETTE.fuchsia;
     ctx.fillText(`VIDAS ${state.lives}`, W / 2, 16);
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#7df9ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`PTS ${state.score}`, W - 10, 16);
     if (state.phase === 'boss') {
       const boss = state.enemies[0];
-      ctx.fillStyle = '#1b2440';
+      ctx.fillStyle = ARCADE_PALETTE.bg;
       ctx.fillRect(W / 2 - 70, 24, 140, 4);
-      ctx.fillStyle = '#ff3f6e';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillRect(W / 2 - 70, 24, 140 * (boss ? clamp(boss.hp / Math.max(1, boss.maxHp), 0, 1) : 0), 4);
     }
     ctx.restore();

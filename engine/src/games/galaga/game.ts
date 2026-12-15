@@ -6,6 +6,7 @@ import { singlePlayerRules } from '../../game/rules.js';
 import type { CollisionService } from '../../sim/collision.js';
 
 /** Galaga — 8 formaciones, 4 entradas, bonus stage y rayo tractor con rescate. */
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const GALAGA = {
   width: 800,
   height: 600,
@@ -138,6 +139,10 @@ export interface GalagaState {
   score: number;
   lives: number;
   wave: number;
+  /** Oleadas superadas sin perder una vida: objetivo de ronda. */
+  flawlessWaves: number;
+  /** Vidas al empezar la oleada actual. */
+  livesAtWaveStart: number;
   over: boolean;
   paused: boolean;
   ticks: number;
@@ -281,9 +286,12 @@ function applyPattern(state: GalagaState, ctx: StepContext): void {
   state.enemies = [];
   const choice = ctx.progression.nextPattern() ?? 'spiral';
   state.pattern = choice;
-  const index = choice === 'split' ? (state.wave * 3) % FORMATIONS.length
-    : choice === 'boss' ? FORMATIONS.length - 1
-    : (state.wave - 1) % FORMATIONS.length;
+  const index =
+    choice === 'split' ? (state.wave * 3) % FORMATIONS.length :
+    choice === 'boss' ? FORMATIONS.length - 1 :
+    choice === 'diamond' ? 1 :
+    choice === 'chevron' ? 3 :
+    (state.wave - 1) % FORMATIONS.length;
   const pattern = FORMATIONS[index] ?? 'classic';
   for (let row = 0; row < GALAGA.rows; row++) {
     for (let col = 0; col < GALAGA.cols; col++) {
@@ -364,6 +372,8 @@ function reset(state: GalagaState, ctx: StepContext): void {
   state.score = 0;
   state.lives = GALAGA.startLives;
   state.wave = 1;
+  state.flawlessWaves = 0;
+  state.livesAtWaveStart = GALAGA.startLives;
   state.over = false;
   state.paused = false;
   state.ticks = 0;
@@ -407,7 +417,15 @@ function finishDive(state: GalagaState, enemy: Enemy): void {
 }
 
 function nextWave(state: GalagaState, ctx: StepContext): void {
+  if (state.lives === state.livesAtWaveStart) {
+    const bonus = 200 + state.wave * 50;
+    state.flawlessWaves++;
+    state.score += bonus;
+    state.progress += bonus;
+    ctx.emit('flawlessWave', { wave: state.wave, bonus });
+  }
   state.wave++;
+  state.livesAtWaveStart = state.lives;
   state.progress += 400;
   if (state.wave % GALAGA.bonusEvery === 0) startBonus(state, ctx);
   else {
@@ -429,7 +447,7 @@ export const galagaGame = defineGame<GalagaState>({
     ],
     pointsPerLevel: 1500,
     dda: { enabled: true, window: 360, maxAdjust: 0.08 },
-    patterns: ['spiral', 'split', 'boss'],
+    patterns: ['spiral', 'split', 'boss', 'diamond', 'chevron'],
     avoidRepeat: 2,
   },
 
@@ -451,6 +469,8 @@ export const galagaGame = defineGame<GalagaState>({
       score: 0,
       lives: GALAGA.startLives,
       wave: 1,
+      flawlessWaves: 0,
+      livesAtWaveStart: GALAGA.startLives,
       over: false,
       paused: false,
       ticks: 0,
@@ -824,11 +844,11 @@ export const galagaGame = defineGame<GalagaState>({
     if (!ctx || typeof ctx.clearRect !== 'function') return;
     ctx.save();
     ctx.clearRect(0, 0, GALAGA.width, GALAGA.height);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, GALAGA.width, GALAGA.height);
 
     // Campo de estrellas determinista.
-    ctx.fillStyle = '#16233a';
+    ctx.fillStyle = ARCADE_PALETTE.line;
     for (let i = 0; i < 56; i++) {
       ctx.fillRect((i * 151) % GALAGA.width, (i * 67) % GALAGA.height, 2, 2);
     }
@@ -848,8 +868,10 @@ export const galagaGame = defineGame<GalagaState>({
     ctx.lineWidth = 2;
     for (const enemy of state.enemies) {
       if (!enemy.alive) continue;
-      ctx.strokeStyle =
-        enemy.type === 'boss' ? '#ffd166' : enemy.type === 'bee' ? '#5ef2ff' : '#ff3fa4';
+      const ecolor = enemy.type === 'boss' ? ARCADE_PALETTE.points : enemy.type === 'bee' ? ARCADE_PALETTE.cyan : ARCADE_PALETTE.rose;
+      ctx.shadowColor = ecolor;
+      ctx.shadowBlur = 6;
+      ctx.strokeStyle = ecolor;
       ctx.beginPath();
       ctx.moveTo(enemy.x, enemy.y + GALAGA.enemyH / 2);
       ctx.lineTo(enemy.x - GALAGA.enemyW / 2, enemy.y - GALAGA.enemyH / 2);
@@ -862,23 +884,27 @@ export const galagaGame = defineGame<GalagaState>({
         ctx.stroke();
       }
       if (enemy.beam) {
-        ctx.strokeStyle = '#ff3fa4';
+        ctx.strokeStyle = ARCADE_PALETTE.rose;
         ctx.beginPath();
         ctx.moveTo(enemy.x, enemy.y + 8);
         ctx.lineTo(enemy.x, GALAGA.shipY - 12);
         ctx.stroke();
       }
     }
+    ctx.shadowBlur = 0;
     for (const fighter of state.bonusFighters) {
       if (!fighter.alive) continue;
-      ctx.strokeStyle = '#ffd166';
+      ctx.shadowColor = ARCADE_PALETTE.points;
+      ctx.shadowBlur = 8;
+      ctx.strokeStyle = ARCADE_PALETTE.points;
       ctx.beginPath();
       ctx.arc(fighter.x, fighter.y, 9, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.shadowBlur = 0;
     }
 
     for (const bullet of state.bullets) {
-      ctx.fillStyle = bullet.friendly ? '#ffd166' : '#ff3fa4';
+      ctx.fillStyle = bullet.friendly ? ARCADE_PALETTE.points : ARCADE_PALETTE.rose;
       ctx.fillRect(bullet.x - 2, bullet.y - 7, 4, 14);
     }
 
@@ -886,7 +912,9 @@ export const galagaGame = defineGame<GalagaState>({
     const blink = state.invuln > 0 ? 0.4 + 0.45 * Math.sin(state.invuln * 13) : 1;
     ctx.save();
     ctx.globalAlpha = blink;
-    ctx.strokeStyle = '#5ef2ff';
+    ctx.shadowColor = ARCADE_PALETTE.cyan;
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = ARCADE_PALETTE.cyan;
     ctx.lineWidth = 2;
     for (const offset of state.doubleShot ? [-16, 16] : [0]) {
       ctx.beginPath();
@@ -897,25 +925,28 @@ export const galagaGame = defineGame<GalagaState>({
       ctx.closePath();
       ctx.stroke();
     }
+    ctx.shadowBlur = 0;
     ctx.restore();
 
-    ctx.font = '16px monospace';
+    ctx.font = '16px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#5ef2ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`PTS ${state.score}`, 12, 22);
     ctx.fillText(`VIDAS ${state.lives}`, 12, 42);
     ctx.textAlign = 'right';
     ctx.fillText(`OLEADA ${state.wave}`, GALAGA.width - 12, 22);
+    ctx.fillStyle = ARCADE_PALETTE.points;
+    ctx.fillText(`PERFECT ${state.flawlessWaves}`, GALAGA.width - 12, 42);
     if (state.bonusTimer > 0) {
-      ctx.fillStyle = '#ffb347';
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.fillRect(GALAGA.width / 2 - 100, 12, 200 * (state.bonusTimer / GALAGA.bonusDuration), 5);
       ctx.textAlign = 'center';
       ctx.fillText('BONUS', GALAGA.width / 2, 34);
     }
     if (state.paused || state.over) {
       ctx.textAlign = 'center';
-      ctx.font = 'bold 32px monospace';
-      ctx.fillStyle = '#ff3fa4';
+      ctx.font = 'bold 32px "Press Start 2P", monospace';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillText(state.over ? 'FIN' : 'PAUSA', GALAGA.width / 2, GALAGA.height / 2);
     }
     ctx.restore();

@@ -299,7 +299,7 @@ Todo se deriva de contadores versionados en `store/` y se muestra en un panel **
 ## 8. Fuentes consultadas
 
 - `AGENTS.md`, `CLAUDE.md` (reglas del motor), `docs/Arcade Engine — definición del proyecto (v0).md` (visión, contrato, modos, IA, red, decisiones D1–D9).
-- `docs/informe-caracteristicas-juegos.md` (estado 0.3.0-beta.0, regresiones cerradas, evidencia de tests).
+- `docs/informe-caracteristicas-juegos.md` (estado 0.3.1-beta.0, regresiones cerradas, evidencia de tests).
 - `docs/investigacion-dificultad-variedad.md` (curvas concretas, DDA, variedad con bolsa, criterio de aceptación).
 - `engine/src/games/index.ts` (catálogo de 32 ids y `GAME_VIEWPORTS`).
 - `docs/auditoria/puzzles.md`, `laberintos.md`, `conduccion.md`, `shooters.md`, `hub-y-estandar.md`, `beta-03-estatico.md`, `beta-03-runtime.md`, `beta-03-red.md`, `beta-03-docs-ci.md`.

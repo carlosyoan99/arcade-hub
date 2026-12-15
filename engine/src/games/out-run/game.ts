@@ -10,6 +10,7 @@ import type { StepContext } from '../../core/simulation.js';
  * colinas, tráfico, turbo y temporizador. B2 queda corregido: `turbo` y
  * `pause` son acciones distintas y el juego nunca lee la tecla Espacio.
  */
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const OUT_RUN = {
   width: 480,
   height: 360,
@@ -26,7 +27,7 @@ export const OUT_RUN = {
   stages: 5,
   rivalCount: 8,
   /** Los 8 rivales del original rotaban sobre 5 colores. */
-  rivalColors: ['#ff3f6e', '#ffd166', '#4ade80', '#38bdf8', '#c084fc'] as const,
+  rivalColors: [ARCADE_PALETTE.rose, ARCADE_PALETTE.points, ARCADE_PALETTE.primary, ARCADE_PALETTE.sky, ARCADE_PALETTE.fuchsia] as const,
   /** Deriva lateral por unidad de curva y distancia; la usa `step()` y el dibujo. */
   curveDrift: 0.003,
   playerPxPerUnit: 46,
@@ -301,8 +302,11 @@ export const outRunGame = defineGame<OutRunState>({
     ctx.beginPath();
     ctx.arc(W * 0.72, horizon - 18, 26, Math.PI, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffd166';
+    ctx.shadowColor = ARCADE_PALETTE.points;
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.fillRect(0, horizon - 6, W, 2);
+    ctx.shadowBlur = 0;
     ctx.fillStyle = '#07161c';
     ctx.fillRect(0, horizon, W, H - horizon);
 
@@ -331,7 +335,7 @@ export const outRunGame = defineGame<OutRunState>({
       ctx.lineTo(cNear - hNear, yNear);
       ctx.lineTo(cFar - hFar, yFar);
       ctx.fill();
-      ctx.strokeStyle = b % 2 === 0 ? '#25f4e6' : '#ff2fa4';
+      ctx.strokeStyle = b % 2 === 0 ? ARCADE_PALETTE.cyan : ARCADE_PALETTE.rose;
       ctx.lineWidth = 1 + tNear * 2;
       ctx.beginPath();
       ctx.moveTo(cFar - hFar, yFar);
@@ -340,7 +344,7 @@ export const outRunGame = defineGame<OutRunState>({
       ctx.lineTo(cNear + hNear, yNear);
       ctx.stroke();
       if (b % 3 === 0) {
-        ctx.strokeStyle = '#f8f3d0';
+        ctx.strokeStyle = ARCADE_PALETTE.points;
         ctx.lineWidth = 1 + tNear;
         ctx.beginPath();
         ctx.moveTo(cFar, yFar);
@@ -367,9 +371,9 @@ export const outRunGame = defineGame<OutRunState>({
       const cx = center + rival.x * half;
       const cw = 4 + 22 * t;
       const ch = 3 + 14 * t;
-      ctx.fillStyle = OUT_RUN.rivalColors[rival.color % OUT_RUN.rivalColors.length] ?? '#ff3f6e';
+      ctx.fillStyle = OUT_RUN.rivalColors[rival.color % OUT_RUN.rivalColors.length] ?? ARCADE_PALETTE.rose;
       ctx.fillRect(cx - cw / 2, y - ch, cw, ch);
-      ctx.strokeStyle = '#ffd0dc';
+      ctx.strokeStyle = ARCADE_PALETTE.rose;
       ctx.lineWidth = 1;
       ctx.strokeRect(cx - cw / 2, y - ch, cw, ch);
     }
@@ -389,7 +393,7 @@ export const outRunGame = defineGame<OutRunState>({
     }
     const px = W / 2 + state.player.x * OUT_RUN.playerPxPerUnit;
     const py = H - 26;
-    ctx.fillStyle = turboOn && state.ticks % 8 < 4 ? '#ffffff' : '#24e6ff';
+    ctx.fillStyle = turboOn && state.ticks % 8 < 4 ? ARCADE_PALETTE.white : ARCADE_PALETTE.cyan;
     ctx.beginPath();
     ctx.moveTo(px - 22, py + 10);
     ctx.lineTo(px - 15, py - 8);
@@ -397,24 +401,24 @@ export const outRunGame = defineGame<OutRunState>({
     ctx.lineTo(px + 22, py + 10);
     ctx.lineTo(px - 22, py + 10);
     ctx.fill();
-    ctx.fillStyle = '#ff2f5e';
+    ctx.fillStyle = ARCADE_PALETTE.rose;
     ctx.fillRect(px - 16, py + 7, 8, 3);
     ctx.fillRect(px + 8, py + 7, 8, 3);
 
     ctx.fillStyle = 'rgba(4, 6, 20, 0.78)';
     ctx.fillRect(0, 0, W, 34);
-    ctx.font = '14px ui-monospace, monospace';
+    ctx.font = '14px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#7df9ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`PTS ${state.score}`, 10, 22);
     ctx.textAlign = 'center';
     ctx.fillText(`TRAMO ${state.stage + 1}/${OUT_RUN.stages}`, W / 2, 22);
     ctx.textAlign = 'right';
-    ctx.fillStyle = state.time < 10 ? '#ff4d6d' : '#7df9ff';
+    ctx.fillStyle = state.time < 10 ? ARCADE_PALETTE.rose : ARCADE_PALETTE.cyan;
     ctx.fillText(`T ${state.time.toFixed(1)}`, W - 10, 22);
-    ctx.fillStyle = '#1b2440';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(10, H - 10, 120, 5);
-    ctx.fillStyle = turboOn ? '#ffd166' : '#24e6ff';
+    ctx.fillStyle = turboOn ? ARCADE_PALETTE.points : ARCADE_PALETTE.cyan;
     const turboFill = turboOn
       ? state.turbo / OUT_RUN.turboDuration
       : 1 - state.turboCd / OUT_RUN.turboCooldown;

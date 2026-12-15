@@ -16,6 +16,7 @@ import { flappyGame } from './flappy/game.js';
 import { froggerGame } from './frogger/game.js';
 import { galagaGame } from './galaga/game.js';
 import { gradiusGame } from './gradius/game.js';
+import { gta2dGame } from './gta2d/game.js';
 import { joustGame } from './joust/game.js';
 import { missileCommandGame } from './missile-command/game.js';
 import { moonPatrolGame } from './moon-patrol/game.js';
@@ -33,7 +34,7 @@ import { spaceInvadersGame } from './space-invaders/game.js';
 import { tempestGame } from './tempest/game.js';
 import { tetrisGame } from './tetris/game.js';
 
-/** Catálogo completo de la v1: los 32 juegos del hub migrados al motor. */
+/** Catálogo completo: los 32 juegos migrados + GTA 2D (nueva fase 2D moderno). */
 export const GAMES: readonly GameDefinition<object>[] = [
   asteroidsGame,
   bombermanGame,
@@ -51,6 +52,7 @@ export const GAMES: readonly GameDefinition<object>[] = [
   froggerGame,
   galagaGame,
   gradiusGame,
+  gta2dGame,
   joustGame,
   missileCommandGame,
   moonPatrolGame,
@@ -103,6 +105,7 @@ export const GAME_VIEWPORTS: Readonly<Record<string, Viewport>> = {
   frogger: { width: 468, height: 540 }, // render:L471-473 → 13*36 × 15*36
   galaga: { width: 800, height: 600 }, // const GALAGA.width/height (L9-11)
   gradius: { width: 880, height: 560 }, // const GRADIUS.width/height (L9-11)
+  gta2d: { width: 720, height: 480 }, // const GTA2D.width/height (L19-21)
   joust: { width: 480, height: 540 }, // const JOUST.width/height (L8-10)
   'missile-command': { width: 800, height: 600 }, // const MISSILE_COMMAND.width/height (L9-11)
   'moon-patrol': { width: 480, height: 320 }, // const MOON_PATROL.width/height (L13-15)
@@ -145,6 +148,7 @@ export {
   froggerGame,
   galagaGame,
   gradiusGame,
+  gta2dGame,
   joustGame,
   missileCommandGame,
   moonPatrolGame,
@@ -165,3 +169,4 @@ export {
 
 export { PONG, type PongState, type PongBall } from './pong/game.js';
 export { FLAPPY, type FlappyState, type FlappyPipe } from './flappy/game.js';
+export { TETRIS_CAMPAIGN, createTetrisCampaign } from './tetris/campaign.js';

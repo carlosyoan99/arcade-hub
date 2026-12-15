@@ -1,6 +1,7 @@
 import { clamp, manhattan } from '../../core/math.js';
 import type { StepContext } from '../../core/simulation.js';
 import { defineGame } from '../../game/contract.js';
+import { ARCADE_PALETTE } from '../../core/palette.js';
 import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 import {
@@ -286,7 +287,7 @@ export const snakeGame = defineGame<SnakeState>({
     const width = SNAKE.cols * cell;
     const height = SNAKE.rows * cell;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#050b16';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, width, height);
 
     ctx.strokeStyle = 'rgba(56,189,248,0.09)';
@@ -305,11 +306,14 @@ export const snakeGame = defineGame<SnakeState>({
     const fx = (state.food.x + 0.5) * cell;
     const fy = (state.food.y + 0.5) * cell;
     const pulse = 0.85 + 0.15 * Math.sin(state.ticks * 0.2);
-    ctx.fillStyle = '#ff3b6b';
+    ctx.shadowColor = ARCADE_PALETTE.rose;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = ARCADE_PALETTE.rose;
     ctx.beginPath();
     ctx.arc(fx, fy, cell * 0.38 * pulse, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#fecdd3';
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = ARCADE_PALETTE.ink;
     ctx.beginPath();
     ctx.arc(fx, fy, cell * 0.12, 0, Math.PI * 2);
     ctx.fill();
@@ -318,14 +322,14 @@ export const snakeGame = defineGame<SnakeState>({
     for (let i = body.length - 1; i >= 0; i--) {
       const c = body[i]!;
       const t = 1 - i / Math.max(1, body.length);
-      ctx.fillStyle = i === 0 ? '#a3e635' : `rgba(74,222,128,${(0.35 + 0.65 * t).toFixed(3)})`;
+      ctx.fillStyle = i === 0 ? ARCADE_PALETTE.primary : `rgba(74,222,128,${(0.35 + 0.65 * t).toFixed(3)})`;
       ctx.fillRect(c.x * cell + 2, c.y * cell + 2, cell - 4, cell - 4);
     }
     const head = body[0]!;
     const [dx, dy] = SNAKE.dirs[state.dir]!;
     const hx = (head.x + 0.5) * cell;
     const hy = (head.y + 0.5) * cell;
-    ctx.fillStyle = '#052e16';
+    ctx.fillStyle = ARCADE_PALETTE.primaryDark;
     for (const side of [-1, 1] as const) {
       ctx.beginPath();
       ctx.arc(
@@ -340,8 +344,8 @@ export const snakeGame = defineGame<SnakeState>({
 
     ctx.fillStyle = 'rgba(2,6,23,0.75)';
     ctx.fillRect(0, 0, width, 26);
-    ctx.font = 'bold 15px monospace';
-    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 15px "Press Start 2P", monospace';
+    ctx.fillStyle = ARCADE_PALETTE.ink;
     ctx.fillText(`PTS ${state.score}`, 8, 18);
     ctx.textAlign = 'right';
     ctx.fillText(`VEL ${state.speedLevel}`, width - 8, 18);

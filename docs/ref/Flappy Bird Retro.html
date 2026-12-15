@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Flappy Bird Retro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        /* Estilos personalizados para estética Arcade / Retro */
+        body {
+            font-family: 'Press Start 2P', cursive;
+            background-color: #1a202c;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            overflow: hidden;
+        }
+
+        .game-container {
+            position: relative;
+            width: 100%;
+            max-width: 480px;
+            height: 85vh;
+            max-height: 760px;
+            min-height: 480px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), 0 0 0 6px #2d3748, 0 0 0 10px #ecc94b;
+            border-radius: 16px;
+            overflow: hidden;
+            background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 100%);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        /* Sombras de texto estilo retro */
+        .retro-text {
+            text-shadow: 3px 3px 0px #000, -1px -1px 0px #000, 1px -1px 0px #000, -1px 1px 0px #000, 1px 1px 0px #000;
+        }
+
+        .retro-text-sm {
+            text-shadow: 2px 2px 0px #000, -1px -1px 0px #000, 1px -1px 0px #000, -1px 1px 0px #000;
+        }
+
+        /* Botones estilo arcade */
+        .arcade-btn {
+            background: linear-gradient(180deg, #f6ad55 0%, #dd6b20 100%);
+            border: 4px solid #000;
+            box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.4), 0 6px 0 #000;
+            transition: transform 0.08s, box-shadow 0.08s;
+        }
+
+        .arcade-btn:active {
+            transform: translateY(4px);
+            box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 2px 0 #000;
+        }
+
+        /* Panel de puntuación */
+        .score-board {
+            background-color: #ded895;
+            border: 4px solid #543847;
+            box-shadow: inset 0 0 0 4px #e8e4b8, 0 8px 0 rgba(0, 0, 0, 0.4);
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+
+        .animate-float {
+            animation: float 1.8s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-3 sm:p-4">
+
+    <!-- Contenedor Principal del Juego -->
+    <div id="gameWrapper" class="game-container">
+        <!-- Lienzo del Juego -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- HUD: Puntuación en tiempo real -->
+        <div id="hud" class="absolute top-6 left-0 right-0 flex justify-center pointer-events-none hidden z-10">
+            <span id="currentScore" class="text-white text-4xl sm:text-5xl retro-text">0</span>
+        </div>
+
+        <!-- Botón de Silencio -->
+        <button id="soundToggle" class="absolute top-4 right-4 z-30 bg-black/40 hover:bg-black/60 text-white p-2.5 rounded-xl border-2 border-white/50 text-xs transition" title="Activar/Desactivar sonido">
+            🔊
+        </button>
+
+        <!-- Pantalla de Inicio -->
+        <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-between py-12 px-6 z-20 bg-black/15">
+            <div class="text-center mt-4">
+                <h1 class="text-yellow-300 text-3xl sm:text-4xl leading-snug retro-text animate-float">
+                    FLAPPY<br>BIRD
+                </h1>
+                <p class="text-white text-[10px] sm:text-xs mt-3 retro-text-sm tracking-wider">EDICIÓN ARCADE</p>
+            </div>
+
+            <!-- Instrucciones visuales -->
+            <div class="bg-black/50 backdrop-blur-xs border-2 border-white/30 rounded-2xl p-4 text-center max-w-xs">
+                <p class="text-white text-[10px] sm:text-xs leading-relaxed mb-2">
+                    PULSA <span class="text-yellow-300">ESPACIO</span>, <span class="text-yellow-300">CLIC</span> O <span class="text-yellow-300">TOCA</span> PARA VOLAR
+                </p>
+                <p class="text-sky-200 text-[9px] sm:text-[10px]">
+                    Esquiva las tuberías y supera tu récord
+                </p>
+            </div>
+
+            <button id="startBtn" class="arcade-btn text-white text-sm sm:text-base px-8 py-4 rounded-xl cursor-pointer uppercase tracking-wider">
+                Jugar
+            </button>
+        </div>
+
+        <!-- Pantalla de Fin de Juego (Game Over) -->
+        <div id="gameOverScreen" class="absolute inset-0 flex flex-col items-center justify-center px-6 z-20 bg-black/40 hidden">
+            <h2 class="text-red-500 text-2xl sm:text-3xl mb-6 retro-text text-center">
+                FIN DEL JUEGO
+            </h2>
+
+            <!-- Tablero de Resultados -->
+            <div class="score-board w-full max-w-xs rounded-2xl p-5 mb-6 flex flex-col gap-4">
+                <div class="flex justify-between items-center border-b-2 border-[#c5be7b] pb-3">
+                    <span class="text-[#8a7938] text-xs">PUNTOS</span>
+                    <span id="finalScore" class="text-white text-xl retro-text-sm">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-2">
+                        <span class="text-[#8a7938] text-xs">RÉCORD</span>
+                        <span id="newRecordBadge" class="hidden bg-red-500 text-white text-[8px] px-1.5 py-0.5 rounded">NUEVO</span>
+                    </div>
+                    <span id="bestScore" class="text-yellow-300 text-xl retro-text-sm">0</span>
+                </div>
+                <!-- Medalla obtenida -->
+                <div class="flex items-center justify-between pt-2 border-t-2 border-[#c5be7b]">
+                    <span class="text-[#8a7938] text-[10px]">MEDALLA</span>
+                    <span id="medalDisplay" class="text-xs text-[#543847]">NINGUNA</span>
+                </div>
+            </div>
+
+            <button id="restartBtn" class="arcade-btn text-white text-xs sm:text-sm px-6 py-4 rounded-xl cursor-pointer uppercase tracking-wider">
+                Reiniciar
+            </button>
+            <p class="text-white/90 text-[9px] mt-4 retro-text-sm">O pulsa ESPACIO / Toca para repetir</p>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // CONFIGURACIÓN E INICIALIZACIÓN DEL SISTEMA
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const wrapper = document.getElementById('gameWrapper');
+
+        // Elementos de la interfaz (UI)
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const hud = document.getElementById('hud');
+        const currentScoreEl = document.getElementById('currentScore');
+        const finalScoreEl = document.getElementById('finalScore');
+        const bestScoreEl = document.getElementById('bestScore');
+        const newRecordBadge = document.getElementById('newRecordBadge');
+        const medalDisplay = document.getElementById('medalDisplay');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const soundToggle = document.getElementById('soundToggle');
+
+        // Estado global del juego
+        const STATE = {
+            START: 0,
+            PLAYING: 1,
+            GAMEOVER: 2
+        };
+        let currentState = STATE.START;
+
+        // Variables de puntuación
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('flappyRetroHighScore')) || 0;
+        let canRestart = false; // Evita reinicios accidentales inmediatos al morir
+
+        // ==========================================
+        // SINTETIZADOR DE SONIDO RETRO (Web Audio API)
+        // ==========================================
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'jump') {
+                    // Sonido de impulso/aleteo
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(280, now);
+                    osc.frequency.exponentialRampToValueAtTime(580, now + 0.12);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } else if (type === 'score') {
+                    // Sonido de moneda / punto
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(987.77, now); // B5
+                    osc.frequency.setValueAtTime(1318.51, now + 0.08); // E6
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (type === 'hit') {
+                    // Sonido de choque
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(160, now);
+                    osc.frequency.exponentialRampToValueAtTime(45, now + 0.25);
+                    gain.gain.setValueAtTime(0.3, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                }
+            } catch (e) {
+                // Ignorar errores de audio en navegadores restrictivos
+            }
+        }
+
+        soundToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            soundEnabled = !soundEnabled;
+            soundToggle.textContent = soundEnabled ? '🔊' : '🔇';
+        });
+
+        // ==========================================
+        // DIMENSIONAMIENTO RESPONSIVO DEL CANVAS
+        // ==========================================
+        let width = 0;
+        let height = 0;
+        let groundHeight = 90;
+
+        function resizeCanvas() {
+            const rect = wrapper.getBoundingClientRect();
+            width = rect.width;
+            height = rect.height;
+            canvas.width = width;
+            canvas.height = height;
+            groundHeight = Math.max(70, Math.floor(height * 0.14));
+
+            // Ajustar posición inicial del pájaro si no está jugando
+            if (currentState === STATE.START) {
+                bird.x = width * 0.28;
+                bird.y = (height - groundHeight) * 0.48;
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // ==========================================
+        // ENTIDADES Y FÍSICAS DEL JUEGO
+        // ==========================================
+
+        // 1. El Pájaro
+        const bird = {
+            x: 100,
+            y: 250,
+            radius: 17,
+            velocity: 0,
+            gravity: 0.42,
+            jumpStrength: -7.6,
+            rotation: 0,
+            wingAngle: 0,
+            wingDirection: 1,
+
+            reset() {
+                this.x = width * 0.28;
+                this.y = (height - groundHeight) * 0.48;
+                this.velocity = 0;
+                this.rotation = 0;
+            },
+
+            flap() {
+                this.velocity = this.jumpStrength;
+                this.wingAngle = -0.8;
+                playSound('jump');
+            },
+
+            update(dt) {
+                if (currentState === STATE.START) {
+                    // Flotación suave en la pantalla de inicio
+                    this.y = (height - groundHeight) * 0.48 + Math.sin(Date.now() * 0.006) * 8;
+                    this.animateWings(0.25);
+                    return;
+                }
+
+                // Aplicar gravedad
+                this.velocity += this.gravity * dt;
+                // Limitar velocidad máxima de caída
+                if (this.velocity > 11) this.velocity = 11;
+                this.y += this.velocity * dt;
+
+                // Rotación basada en velocidad vertical
+                if (this.velocity < 0) {
+                    this.rotation = -0.42; // Mirando hacia arriba al saltar
+                } else {
+                    // Rotar progresivamente hacia abajo al caer
+                    this.rotation = Math.min(Math.PI / 2.2, (this.velocity / 11) * (Math.PI / 2));
+                }
+
+                // Animación de aleteo
+                if (currentState === STATE.PLAYING) {
+                    this.animateWings(this.velocity < 0 ? 0.45 : 0.2);
+                }
+
+                // Colisión con el techo
+                if (this.y - this.radius < 0) {
+                    this.y = this.radius;
+                    this.velocity = 0;
+                }
+
+                // Colisión con el suelo
+                if (this.y + this.radius >= height - groundHeight) {
+                    this.y = height - groundHeight - this.radius;
+                    if (currentState === STATE.PLAYING) {
+                        triggerGameOver();
+                    }
+                }
+            },
+
+            animateWings(speed) {
+                this.wingAngle += speed * this.wingDirection;
+                if (this.wingAngle > 0.6 || this.wingAngle < -0.6) {
+                    this.wingDirection *= -1;
+                }
+            },
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+
+                const r = this.radius;
+
+                // Cuerpo principal (Amarillo vibrante)
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, r * 1.15, r * 0.95, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = '#000';
+                ctx.stroke();
+
+                // Barriga / Sombra inferior
+                ctx.fillStyle = '#eab308';
+                ctx.beginPath();
+                ctx.ellipse(-2, r * 0.45, r * 0.85, r * 0.4, 0, 0, Math.PI);
+                ctx.fill();
+
+                // Ojo blanco
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(r * 0.45, -r * 0.25, r * 0.38, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Pupila
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(r * 0.6, -r * 0.25, r * 0.16, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Brillo en el ojo
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(r * 0.55, -r * 0.32, r * 0.06, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Pico (Naranja / Rojo)
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath();
+                ctx.moveTo(r * 0.8, -r * 0.05);
+                ctx.lineTo(r * 1.55, r * 0.15);
+                ctx.lineTo(r * 0.8, r * 0.38);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Línea divisoria del pico
+                ctx.beginPath();
+                ctx.moveTo(r * 0.85, r * 0.17);
+                ctx.lineTo(r * 1.45, r * 0.17);
+                ctx.stroke();
+
+                // Ala animada
+                ctx.save();
+                ctx.translate(-r * 0.2, r * 0.1);
+                ctx.rotate(this.wingAngle);
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.ellipse(-2, 0, r * 0.6, r * 0.38, -0.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+
+                ctx.restore();
+            }
+        };
+
+        // 2. Tuberías Procedurales
+        const pipes = {
+            list: [],
+            width: 64,
+            gap: 138,
+            speed: 2.8,
+            spawnTimer: 0,
+            spawnInterval: 105, // Frames entre tuberías
+
+            reset() {
+                this.list = [];
+                this.spawnTimer = 65; // Primera tubería aparece rápido
+            },
+
+            spawn() {
+                const minPipeHeight = 55;
+                const playableHeight = height - groundHeight;
+                // Ajustar hueco ligeramente según altura de pantalla
+                const currentGap = Math.max(125, Math.min(155, playableHeight * 0.24));
+                const maxTopHeight = playableHeight - currentGap - minPipeHeight;
+                const topHeight = Math.floor(Math.random() * (maxTopHeight - minPipeHeight + 1)) + minPipeHeight;
+
+                this.list.push({
+                    x: width + 10,
+                    topHeight: topHeight,
+                    gap: currentGap,
+                    passed: false
+                });
+            },
+
+            update(dt) {
+                if (currentState !== STATE.PLAYING) return;
+
+                this.spawnTimer += dt;
+                if (this.spawnTimer >= this.spawnInterval) {
+                    this.spawn();
+                    this.spawnTimer = 0;
+                }
+
+                // Aumentar ligeramente la dificultad con la puntuación
+                const currentSpeed = this.speed + Math.min(1.6, score * 0.03);
+
+                for (let i = this.list.length - 1; i >= 0; i--) {
+                    const p = this.list[i];
+                    p.x -= currentSpeed * dt;
+
+                    // Detección de colisiones (AABB con margen justo para el radio del pájaro)
+                    const hitMargin = 3;
+                    const birdLeft = bird.x - bird.radius + hitMargin;
+                    const birdRight = bird.x + bird.radius - hitMargin;
+                    const birdTop = bird.y - bird.radius + hitMargin;
+                    const birdBottom = bird.y + bird.radius - hitMargin;
+
+                    const pipeLeft = p.x;
+                    const pipeRight = p.x + this.width;
+
+                    if (birdRight > pipeLeft && birdLeft < pipeRight) {
+                        if (birdTop < p.topHeight || birdBottom > p.topHeight + p.gap) {
+                            triggerGameOver();
+                        }
+                    }
+
+                    // Sumar punto al cruzar el centro de la tubería
+                    if (!p.passed && p.x + this.width / 2 < bird.x) {
+                        p.passed = true;
+                        score++;
+                        currentScoreEl.textContent = score;
+                        playSound('score');
+                    }
+
+                    // Eliminar tuberías fuera de pantalla
+                    if (p.x + this.width < -20) {
+                        this.list.splice(i, 1);
+                    }
+                }
+            },
+
+            draw() {
+                this.list.forEach(p => {
+                    const bottomY = p.topHeight + p.gap;
+                    const bottomHeight = height - groundHeight - bottomY;
+
+                    // Dibujar tubería superior
+                    this.drawPipeSegment(p.x, 0, this.width, p.topHeight, true);
+                    // Dibujar tubería inferior
+                    this.drawPipeSegment(p.x, bottomY, this.width, bottomHeight, false);
+                });
+            },
+
+            drawPipeSegment(x, y, w, h, isTop) {
+                if (h <= 0) return;
+
+                // Degradado cilíndrico verde estilo arcade
+                const grad = ctx.createLinearGradient(x, 0, x + w, 0);
+                grad.addColorStop(0, '#16a34a');
+                grad.addColorStop(0.25, '#4ade80');
+                grad.addColorStop(0.55, '#22c55e');
+                grad.addColorStop(1, '#14532d');
+
+                ctx.fillStyle = grad;
+                ctx.fillRect(x, y, w, h);
+
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = '#052e16';
+                ctx.strokeRect(x, y, w, h);
+
+                // Borde o boca de la tubería
+                const capHeight = 26;
+                const capOverhang = 5;
+                const capY = isTop ? y + h - capHeight : y;
+
+                ctx.fillStyle = grad;
+                ctx.fillRect(x - capOverhang, capY, w + capOverhang * 2, capHeight);
+                ctx.strokeRect(x - capOverhang, capY, w + capOverhang * 2, capHeight);
+
+                // Brillo especular vertical
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+                ctx.fillRect(x + 8, y, 6, h);
+            }
+        };
+
+        // 3. Fondo: Nubes, Ciudad/Montañas y Suelo en movimiento
+        const background = {
+            groundOffset: 0,
+            clouds: [],
+            cityOffset: 0,
+
+            init() {
+                this.clouds = [];
+                for (let i = 0; i < 5; i++) {
+                    this.clouds.push({
+                        x: Math.random() * 500,
+                        y: 40 + Math.random() * 180,
+                        scale: 0.6 + Math.random() * 0.6,
+                        speed: 0.3 + Math.random() * 0.3
+                    });
+                }
+            },
+
+            update(dt) {
+                const currentSpeed = currentState === STATE.PLAYING
+                    ? (pipes.speed + Math.min(1.6, score * 0.03))
+                    : (currentState === STATE.START ? 1.2 : 0);
+
+                // Mover suelo
+                this.groundOffset = (this.groundOffset + currentSpeed * dt) % 32;
+
+                // Mover silueta de fondo (parallax lento)
+                this.cityOffset = (this.cityOffset + currentSpeed * 0.2 * dt) % 240;
+
+                // Mover nubes
+                this.clouds.forEach(c => {
+                    c.x -= (c.speed + (currentSpeed * 0.1)) * dt;
+                    if (c.x < -100) {
+                        c.x = width + 80;
+                        c.y = 40 + Math.random() * 180;
+                    }
+                });
+            },
+
+            draw() {
+                // Cielo degradado
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, height - groundHeight);
+                skyGrad.addColorStop(0, '#0284c7');
+                skyGrad.addColorStop(0.6, '#38bdf8');
+                skyGrad.addColorStop(1, '#bae6fd');
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, width, height - groundHeight);
+
+                // Nubes
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                this.clouds.forEach(c => {
+                    ctx.save();
+                    ctx.translate(c.x, c.y);
+                    ctx.scale(c.scale, c.scale);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+                    ctx.arc(22, -6, 28, 0, Math.PI * 2);
+                    ctx.arc(46, 0, 22, 0, Math.PI * 2);
+                    ctx.arc(22, 10, 22, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                });
+
+                // Silueta de ciudad / arbustos lejanos (Parallax)
+                const baseY = height - groundHeight;
+                ctx.fillStyle = '#7dd3fc';
+                for (let x = -this.cityOffset; x < width + 240; x += 240) {
+                    ctx.fillRect(x + 10, baseY - 75, 45, 75);
+                    ctx.fillRect(x + 65, baseY - 105, 55, 105);
+                    ctx.fillRect(x + 130, baseY - 60, 50, 60);
+                    ctx.fillRect(x + 190, baseY - 85, 40, 85);
+                }
+
+                // Arbustos verdes sobre el horizonte
+                ctx.fillStyle = '#4ade80';
+                for (let x = -this.groundOffset * 0.5; x < width + 60; x += 50) {
+                    ctx.beginPath();
+                    ctx.arc(x, baseY, 26, Math.PI, 0);
+                    ctx.fill();
+                }
+
+                // Suelo base (Tierra)
+                ctx.fillStyle = '#ded895';
+                ctx.fillRect(0, baseY, width, groundHeight);
+
+                // Franja superior de césped con patrón diagonal retro
+                const grassHeight = 20;
+                ctx.fillStyle = '#65a30d';
+                ctx.fillRect(0, baseY, width, grassHeight);
+
+                // Franjas diagonales animadas en el césped
+                ctx.fillStyle = '#84cc16';
+                for (let x = -this.groundOffset - 32; x < width + 32; x += 32) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, baseY + grassHeight);
+                    ctx.lineTo(x + 16, baseY + grassHeight);
+                    ctx.lineTo(x + 26, baseY);
+                    ctx.lineTo(x + 10, baseY);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // Líneas de borde del suelo
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#365314';
+                ctx.beginPath();
+                ctx.moveTo(0, baseY);
+                ctx.lineTo(width, baseY);
+                ctx.moveTo(0, baseY + grassHeight);
+                ctx.lineTo(width, baseY + grassHeight);
+                ctx.stroke();
+            }
+        };
+
+        // ==========================================
+        // FLUJO Y CONTROL DE ESTADOS DEL JUEGO
+        // ==========================================
+        let flashOpacity = 0;
+
+        function startGame() {
+            initAudio();
+            currentState = STATE.PLAYING;
+            score = 0;
+            currentScoreEl.textContent = '0';
+
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+
+            bird.reset();
+            pipes.reset();
+            bird.flap();
+        }
+
+        function triggerGameOver() {
+            if (currentState === STATE.GAMEOVER) return;
+            currentState = STATE.GAMEOVER;
+            flashOpacity = 0.75; // Destello blanco de impacto
+            playSound('hit');
+
+            hud.classList.add('hidden');
+
+            // Verificar y guardar récord en localStorage
+            let isNewRecord = false;
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('flappyRetroHighScore', highScore);
+                isNewRecord = true;
+            }
+
+            // Actualizar interfaz de Game Over
+            finalScoreEl.textContent = score;
+            bestScoreEl.textContent = highScore;
+            if (isNewRecord && score > 0) {
+                newRecordBadge.classList.remove('hidden');
+            } else {
+                newRecordBadge.classList.add('hidden');
+            }
+
+            // Asignar medalla según desempeño
+            if (score >= 40) {
+                medalDisplay.textContent = '💎 PLATINO';
+                medalDisplay.className = 'text-xs text-cyan-700 font-bold';
+            } else if (score >= 25) {
+                medalDisplay.textContent = '🥇 ORO';
+                medalDisplay.className = 'text-xs text-yellow-600 font-bold';
+            } else if (score >= 12) {
+                medalDisplay.textContent = '🥈 PLATA';
+                medalDisplay.className = 'text-xs text-gray-600 font-bold';
+            } else if (score >= 5) {
+                medalDisplay.textContent = '🥉 BRONCE';
+                medalDisplay.className = 'text-xs text-amber-800 font-bold';
+            } else {
+                medalDisplay.textContent = 'NINGUNA';
+                medalDisplay.className = 'text-xs text-[#543847]';
+            }
+
+            canRestart = false;
+            setTimeout(() => {
+                gameOverScreen.classList.remove('hidden');
+                setTimeout(() => {
+                    canRestart = true;
+                }, 350);
+            }, 400);
+        }
+
+        // Manejo unificado de entradas (Teclado, Ratón, Pantalla Táctil)
+        function handleAction(e) {
+            if (e && e.target && (e.target.id === 'soundToggle')) return;
+
+            if (currentState === STATE.START) {
+                startGame();
+            } else if (currentState === STATE.PLAYING) {
+                bird.flap();
+            } else if (currentState === STATE.GAMEOVER && canRestart) {
+                startGame();
+            }
+        }
+
+        // Eventos de botones
+        startBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            startGame();
+        });
+
+        restartBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (canRestart) startGame();
+        });
+
+        // Eventos táctiles y de clic en el canvas/pantalla
+        canvas.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            handleAction(e);
+        });
+
+        gameOverScreen.addEventListener('pointerdown', (e) => {
+            if (e.target.tagName !== 'BUTTON') {
+                handleAction(e);
+            }
+        });
+
+        // Controles de teclado (Espacio o Flecha Arriba)
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp') {
+                e.preventDefault();
+                handleAction(e);
+            }
+        });
+
+        // ==========================================
+        // BUCLE PRINCIPAL DE ANIMACIÓN (60 FPS)
+        // ==========================================
+        let lastTime = 0;
+
+        function gameLoop(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            // Delta time normalizado a 60fps para consistencia en cualquier monitor
+            const dt = Math.min((timestamp - lastTime) / 16.667, 2.5);
+            lastTime = timestamp;
+
+            // Actualizar lógica
+            background.update(dt);
+            pipes.update(dt);
+            bird.update(dt);
+
+            // Renderizar escena
+            ctx.clearRect(0, 0, width, height);
+            background.draw();
+            pipes.draw();
+            bird.draw();
+
+            // Efecto de destello al chocar
+            if (flashOpacity > 0) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${flashOpacity})`;
+                ctx.fillRect(0, 0, width, height);
+                flashOpacity -= 0.05 * dt;
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Inicialización al cargar la página
+        window.onload = () => {
+            resizeCanvas();
+            background.init();
+            bird.reset();
+            bestScoreEl.textContent = highScore;
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>

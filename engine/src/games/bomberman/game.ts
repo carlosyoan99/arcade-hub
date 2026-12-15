@@ -6,6 +6,7 @@ import { singlePlayerRules } from '../../game/rules.js';
 import { COLLISION_SERVICE, type CollisionService, type AABB } from '../../sim/collision.js';
 import { PATHFINDING_SERVICE, type PathfindingService } from '../../sim/pathfinding.js';
 
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const BOMBERMAN = {
   cols: 13,
   rows: 11,
@@ -555,7 +556,7 @@ export const bombermanGame = defineGame<BombermanState>({
     const H = BOMBERMAN.rows * cell;
     ctx.save();
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, W, H);
 
     for (let r = 0; r < BOMBERMAN.rows; r++) {
@@ -572,7 +573,7 @@ export const bombermanGame = defineGame<BombermanState>({
         } else if (tile === BOMBERMAN.brick) {
           ctx.fillStyle = '#3d1734';
           ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
-          ctx.fillStyle = '#ff3fa4';
+          ctx.fillStyle = ARCADE_PALETTE.rose;
           ctx.fillRect(x + 4, y + cell / 2 - 1, cell - 8, 2);
           ctx.fillRect(x + cell / 2 - 1, y + 4, 2, cell - 8);
         } else {
@@ -586,23 +587,26 @@ export const bombermanGame = defineGame<BombermanState>({
     }
 
     const door = BOMBERMAN.door;
-    ctx.fillStyle = state.doorActive ? '#ffc857' : '#2b2418';
+    ctx.fillStyle = state.doorActive ? ARCADE_PALETTE.points : '#2b2418';
     ctx.fillRect(door.c * cell + 9, door.r * cell + 9, cell - 18, cell - 18);
-    ctx.strokeStyle = '#ffc857';
+    ctx.shadowColor = ARCADE_PALETTE.points;
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = ARCADE_PALETTE.points;
     ctx.lineWidth = 2;
     ctx.strokeRect(door.c * cell + 9, door.r * cell + 9, cell - 18, cell - 18);
+    ctx.shadowBlur = 0;
 
     const pickupColors: Record<string, string> = {
-      bomb: '#5ef2ff',
-      fire: '#ff3fa4',
-      speed: '#ffc857',
+      bomb: ARCADE_PALETTE.cyan,
+      fire: ARCADE_PALETTE.rose,
+      speed: ARCADE_PALETTE.points,
       full: '#7dff9b',
       detonator: '#c08bff',
     };
     for (const pickup of state.pickups) {
       const px = (pickup.col + 0.5) * cell;
       const py = (pickup.row + 0.5) * cell;
-      ctx.fillStyle = pickupColors[pickup.type] ?? '#5ef2ff';
+      ctx.fillStyle = pickupColors[pickup.type] ?? ARCADE_PALETTE.cyan;
       ctx.beginPath();
       ctx.moveTo(px, py - 9);
       ctx.lineTo(px + 8, py);
@@ -614,7 +618,7 @@ export const bombermanGame = defineGame<BombermanState>({
 
     for (const blast of state.blasts) {
       ctx.globalAlpha = Math.max(0, Math.min(1, blast.ttl / BOMBERMAN.blastTtl));
-      ctx.fillStyle = '#ff8a3d';
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.fillRect(blast.col * cell + 2, blast.row * cell + 2, cell - 4, cell - 4);
       ctx.fillStyle = '#ffe3a0';
       ctx.fillRect(blast.col * cell + 9, blast.row * cell + 9, cell - 18, cell - 18);
@@ -628,10 +632,10 @@ export const bombermanGame = defineGame<BombermanState>({
       ctx.beginPath();
       ctx.arc(bx, by + 2, cell * 0.3, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#5ef2ff';
+      ctx.strokeStyle = ARCADE_PALETTE.cyan;
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = '#ffc857';
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.fillRect(bx + 5, by - cell * 0.34, 4, 8);
     }
 
@@ -639,7 +643,7 @@ export const bombermanGame = defineGame<BombermanState>({
       if (enemy.dead) continue;
       const ex = (enemy.col + (enemy.moving ? enemy.dirC * enemy.t : 0) + 0.5) * cell;
       const ey = (enemy.row + (enemy.moving ? enemy.dirR * enemy.t : 0) + 0.5) * cell;
-      ctx.fillStyle = enemy.type === 'oneal' ? '#b06bff' : '#ff5f9e';
+      ctx.fillStyle = enemy.type === 'oneal' ? ARCADE_PALETTE.fuchsia : ARCADE_PALETTE.rose;
       ctx.beginPath();
       ctx.arc(ex, ey, cell * 0.32, 0, Math.PI * 2);
       ctx.fill();
@@ -651,14 +655,14 @@ export const bombermanGame = defineGame<BombermanState>({
     if (state.alive) {
       const px = (state.col + (state.moving ? state.dirC * state.t : 0) + 0.5) * cell;
       const py = (state.row + (state.moving ? state.dirR * state.t : 0) + 0.5) * cell;
-      ctx.fillStyle = '#5ef2ff';
+      ctx.fillStyle = ARCADE_PALETTE.cyan;
       ctx.beginPath();
       ctx.arc(px, py, cell * 0.3, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#05060f';
+      ctx.fillStyle = ARCADE_PALETTE.bg;
       ctx.fillRect(px + state.dirC * 8 - 3, py + state.dirR * 8 - 3, 6, 6);
       if (state.inv > 0) {
-        ctx.strokeStyle = '#ffc857';
+        ctx.strokeStyle = ARCADE_PALETTE.points;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(px, py, cell * 0.42, 0, Math.PI * 2);
@@ -668,8 +672,8 @@ export const bombermanGame = defineGame<BombermanState>({
 
     ctx.fillStyle = 'rgba(5,6,15,0.86)';
     ctx.fillRect(0, 0, W, 24);
-    ctx.fillStyle = '#5ef2ff';
-    ctx.font = '15px monospace';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
+    ctx.font = '15px "Press Start 2P", monospace';
     ctx.fillText(`BOMBER  L${state.level}  x${state.lives}  ${String(state.score).padStart(6, '0')}`, 8, 17);
     ctx.restore();
   },

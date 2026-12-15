@@ -1,10 +1,11 @@
 /** Récords versionados, separados por modo. La IA nunca escribe récords humanos. */
 
-import type { GameMode } from '../game/contract.js';
+import { GAME_MODES, type GameMode } from '../game/contract.js';
 import { createStorage, type Store, type StorageSchema } from './storage.js';
 
 export const SCORES_VERSION = 1;
-export const SCORE_MODES: readonly GameMode[] = ['solo', 'local', 'vsAI', 'online', 'demo'];
+/** Cada modo (incluida cada campaña) guarda su propio récord. */
+export const SCORE_MODES: readonly GameMode[] = GAME_MODES;
 
 export type ScoreOwner = 'human' | 'ai';
 

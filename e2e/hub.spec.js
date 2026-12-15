@@ -13,12 +13,12 @@ const test = base.extend({
   },
 });
 
-test('la vitrina carga 32 juegos, sin iframes ni errores', async ({ page, consoleErrors }) => {
+test('la vitrina carga 33 juegos, sin iframes ni errores', async ({ page, consoleErrors }) => {
   await page.goto('/');
 
-  await expect(page.locator('#grid > li')).toHaveCount(32);
-  await expect(page.locator('#grid a.card')).toHaveCount(32);
-  await expect(page.locator('#count')).toHaveText('32 títulos');
+  await expect(page.locator('#grid > li')).toHaveCount(33);
+  await expect(page.locator('#grid a.card')).toHaveCount(33);
+  await expect(page.locator('#count')).toHaveText('33 títulos');
   await expect(page.locator('iframe')).toHaveCount(0);
   await expect(page.locator('#shelf')).toBeVisible();
   await expect(page.locator('#stage')).toBeHidden();
@@ -227,13 +227,13 @@ test('pantalla completa: botón, tecla F, sin deformar y Esc devuelve el foco', 
   expect(consoleErrors).toEqual([]);
 });
 
-test('las 32 tarjetas muestran capturas reales no vacías con alt', async ({
+test('las 33 tarjetas muestran capturas reales no vacías con alt', async ({
   page,
   consoleErrors,
 }) => {
   await page.goto('/');
   const images = page.locator('#grid img.card__thumb');
-  await expect(images).toHaveCount(32);
+  await expect(images).toHaveCount(33);
   const details = await images.evaluateAll((elements) =>
     elements.map((element) => ({
       src: element.getAttribute('src') ?? '',
@@ -241,7 +241,7 @@ test('las 32 tarjetas muestran capturas reales no vacías con alt', async ({
       naturalWidth: element.naturalWidth,
     })),
   );
-  expect(new Set(details.map((image) => image.src)).size, 'capturas repetidas').toBe(32);
+  expect(new Set(details.map((image) => image.src)).size, 'capturas repetidas').toBe(33);
   for (const image of details) {
     expect(image.src.startsWith('data:image/png;base64,')).toBe(true);
     expect(image.src.length).toBeGreaterThan(1000);
@@ -683,9 +683,9 @@ test('P2-2: abrir un juego no genera miniaturas y reentrar reutiliza las cachead
   await page.locator('#back').click();
   await expect(page.locator('#shelf')).toBeVisible();
   const images = page.locator('#grid img.card__thumb');
-  await expect(images).toHaveCount(32);
+  await expect(images).toHaveCount(33);
   const before = await images.evaluateAll((elements) => elements.map((element) => element.src));
-  expect(new Set(before).size).toBe(32);
+  expect(new Set(before).size).toBe(33);
 
   // Navegación por hash (sin recarga): la caché del dataURL sobrevive.
   await page.evaluate(() => {
@@ -693,10 +693,43 @@ test('P2-2: abrir un juego no genera miniaturas y reentrar reutiliza las cachead
   });
   await expect(page.locator('#stage')).toBeVisible();
   await page.locator('#back').click();
-  await expect(images).toHaveCount(32);
+  await expect(images).toHaveCount(33);
   const after = await images.evaluateAll((elements) => elements.map((element) => element.src));
   expect(after).toEqual(before);
 
+  expect(consoleErrors).toEqual([]);
+});
+
+test('campaña de Tetris: panel en la vitrina, lanzamiento y slot persistente', async ({
+  page,
+  consoleErrors,
+}) => {
+  await page.goto('/');
+  const panel = page.getByTestId('campaign');
+  await expect(panel).toBeVisible();
+  await expect(page.getByTestId('campaign-progress')).toHaveText('0 de 3 niveles');
+  await expect(page.getByTestId('campaign-credits')).toHaveText('0 créditos');
+  await expect(page.getByTestId('campaign-play')).toHaveText('Jugar: Taller de barrio');
+  await expect(page.locator('#campaign-shop button')).toHaveCount(3);
+  await page.locator('#campaign-shop button[data-item="skin.neon"]').click();
+  await expect(page.locator('#campaign-shop button[data-item="skin.neon"]')).toHaveText(
+    'Comprado',
+  );
+
+  await page.getByTestId('campaign-play').click();
+  await expect(page.locator('#stage')).toBeVisible();
+  await expect(page.locator('#stage-title')).toHaveText('Tetris');
+  await expect(page.getByTestId('hash')).not.toHaveText('—');
+
+  const saved = await page.evaluate(() => localStorage.getItem('arcade.saves.tetris.1'));
+  expect(saved).not.toBeNull();
+  const slot = JSON.parse(saved).data;
+  expect(slot.gameId).toBe('tetris');
+  expect(slot.data.active).toBe('taller');
+
+  await page.locator('#back').click();
+  await expect(panel).toBeVisible();
+  await expect(page.getByTestId('campaign-progress')).toHaveText('0 de 3 niveles');
   expect(consoleErrors).toEqual([]);
 });
 
@@ -773,4 +806,12 @@ test('Sala online: dos páginas comparten roster y 0 desync (opción explícita)
     await context.close();
   }
   expect(errors).toEqual([]);
+});
+
+test('cada tarjeta muestra récord y logros del juego', async ({ page }) => {
+  await page.goto('/');
+  const stats = page.getByTestId('card-stats');
+  await expect(stats).toHaveCount(33);
+  await expect(stats.first()).toContainText('logros');
+  await expect(stats.first()).toContainText(/Récord \d+|Sin récord/);
 });
