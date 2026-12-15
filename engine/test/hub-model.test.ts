@@ -50,9 +50,9 @@ describe('semilla por sesión', () => {
 });
 
 describe('hub-model · filtrado', () => {
-  it('devuelve los 32 juegos ordenados por título con la consulta vacía', () => {
+  it('devuelve los 33 juegos ordenados por título con la consulta vacía', () => {
     const all = filterGames(GAMES, '   ');
-    expect(all).toHaveLength(32);
+    expect(all).toHaveLength(33);
     const titles = all.map((game) => game.meta.title);
     expect([...titles].sort((a, b) => a.localeCompare(b, 'es'))).toEqual(titles);
   });
@@ -109,8 +109,8 @@ describe('hub-model · tarjetas', () => {
 });
 
 describe('hub-model · viewport por juego', () => {
-  it('los 32 juegos tienen un mundo lógico declarado y válido', () => {
-    expect(GAMES).toHaveLength(32);
+  it('los 33 juegos tienen un mundo lógico declarado y válido', () => {
+    expect(GAMES).toHaveLength(33);
     for (const game of GAMES) {
       const viewport = viewportFor(game.id);
       expect(viewport, `${game.id} sin viewport`).toBeDefined();
@@ -120,7 +120,7 @@ describe('hub-model · viewport por juego', () => {
       expect(viewport.height, `${game.id}: height > 0`).toBeGreaterThan(0);
       expect(GAME_VIEWPORTS[game.id]).toEqual(viewport);
     }
-    expect(Object.keys(GAME_VIEWPORTS)).toHaveLength(32);
+    expect(Object.keys(GAME_VIEWPORTS)).toHaveLength(33);
   });
   it('los juegos no comparten un único mundo 1024×700: hay al menos 3 tamaños', () => {
     const sizes = new Set(GAMES.map((game) => {
@@ -227,7 +227,7 @@ describe('hub-model · sala online', () => {
 });
 
 describe('hub-model · bindings por juego', () => {
-  it('nunca enlaza una acción no registrada en ninguno de los 32 juegos', () => {
+  it('nunca enlaza una acción no registrada en ninguno de los 33 juegos', () => {
     for (const game of GAMES) {
       const bindings = bindingsFor(game);
       expect(Object.keys(bindings).length, `${game.id} sin bindings`).toBeGreaterThan(0);

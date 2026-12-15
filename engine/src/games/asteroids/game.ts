@@ -75,6 +75,10 @@ export interface AsteroidsState {
   score: number;
   lives: number;
   wave: number;
+  /** Oleadas superadas sin perder una vida: objetivo de ronda. */
+  flawlessWaves: number;
+  /** Vidas al empezar la oleada actual. */
+  livesAtWaveStart: number;
   over: boolean;
   paused: boolean;
   ticks: number;
@@ -135,6 +139,18 @@ function spawnWave(state: AsteroidsState, ctx: StepContext): void {
     if (pattern === 'swarm') {
       asteroid.x = ASTEROIDS.width / 2 + (asteroid.x - ASTEROIDS.width / 2) * 0.4;
       asteroid.y = ASTEROIDS.height / 2 + (asteroid.y - ASTEROIDS.height / 2) * 0.4;
+    }
+    if (pattern === 'ring') {
+      const angle = (i / count) * Math.PI * 2;
+      const radius = Math.min(ASTEROIDS.width, ASTEROIDS.height) * 0.34;
+      asteroid.x = ASTEROIDS.width / 2 + Math.cos(angle) * radius;
+      asteroid.y = ASTEROIDS.height / 2 + Math.sin(angle) * radius;
+    }
+    if (pattern === 'cross') {
+      const arm = i % 4;
+      const offset = 180 + Math.floor(i / 4) * 46;
+      asteroid.x = ASTEROIDS.width / 2 + (arm === 2 ? offset : arm === 3 ? -offset : 0);
+      asteroid.y = ASTEROIDS.height / 2 + (arm === 0 ? offset : arm === 1 ? -offset : 0);
     }
     state.asteroids.push(asteroid);
   }
@@ -212,6 +228,8 @@ function reset(state: AsteroidsState, ctx: StepContext): void {
   state.score = 0;
   state.lives = ASTEROIDS.startLives;
   state.wave = 1;
+  state.flawlessWaves = 0;
+  state.livesAtWaveStart = ASTEROIDS.startLives;
   state.over = false;
   state.paused = false;
   state.ticks = 0;
@@ -262,7 +280,7 @@ export const asteroidsGame = defineGame<AsteroidsState>({
     ],
     pointsPerLevel: 80,
     dda: { enabled: true, window: 360, maxAdjust: 0.08 },
-    patterns: ['split', 'drift', 'swarm'],
+    patterns: ['split', 'drift', 'swarm', 'ring', 'cross'],
     avoidRepeat: 2,
   },
 
@@ -274,6 +292,8 @@ export const asteroidsGame = defineGame<AsteroidsState>({
       score: 0,
       lives: ASTEROIDS.startLives,
       wave: 1,
+      flawlessWaves: 0,
+      livesAtWaveStart: ASTEROIDS.startLives,
       over: false,
       paused: false,
       ticks: 0,
@@ -465,7 +485,14 @@ export const asteroidsGame = defineGame<AsteroidsState>({
 
     // El original solo pasa de oleada cuando no quedan rocas NI platillos.
     if (state.asteroids.length === 0 && state.saucer === null) {
+      if (state.lives === state.livesAtWaveStart) {
+        const bonus = 100 + state.wave * 25;
+        state.flawlessWaves++;
+        state.score += bonus;
+        ctx.emit('flawlessWave', { wave: state.wave, bonus });
+      }
       state.wave++;
+      state.livesAtWaveStart = state.lives;
       state.progress += 40;
       spawnWave(state, ctx);
     }
@@ -603,6 +630,8 @@ export const asteroidsGame = defineGame<AsteroidsState>({
     ctx.fillText(`VIDAS ${state.lives}`, 14, 44);
     ctx.textAlign = 'right';
     ctx.fillText(`OLEADA ${state.wave}`, ASTEROIDS.width - 14, 24);
+    ctx.fillStyle = '#facc15';
+    ctx.fillText(`PERFECT ${state.flawlessWaves}`, ASTEROIDS.width - 14, 44);
     if (state.paused || state.over) {
       ctx.textAlign = 'center';
       ctx.font = 'bold 32px monospace';

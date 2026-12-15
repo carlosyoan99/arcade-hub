@@ -54,7 +54,7 @@ describe('capturas del HUB', () => {
     expect(first.some((entry) => entry.startsWith('fillRect:'))).toBe(true);
   });
 
-  it('los 32 juegos generan una captura no vacía en su propio viewport', () => {
+  it('los 33 juegos generan una captura no vacía en su propio viewport', () => {
     for (const game of GAMES) {
       const log: string[] = [];
       const url = captureThumbnail(game as never, {

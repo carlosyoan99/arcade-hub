@@ -37,6 +37,26 @@
   --radius: 3px;
 }
 
+/* Tema comprado en la campaña: amanecer sobre toda la vitrina y el escenario. */
+:root[data-campaign-theme='dawn'] {
+  color-scheme: light;
+  --bg: #f7e7d5;
+  --panel: #fff5e9;
+  --ink: #3a1f2b;
+  --muted: #785058;
+  --line: #d9a98c;
+  --accent: #c63d63;
+  --accent-soft: #ffd8c0;
+}
+
+:root[data-campaign-theme='dawn'] body {
+  background:
+    radial-gradient(circle at 18% 0%, #ffd9a1 0, transparent 46%),
+    radial-gradient(circle at 86% 6%, #ffb4c8 0, transparent 42%),
+    linear-gradient(180deg, #f9ddc2 0%, var(--bg) 55%);
+  background-attachment: fixed;
+}
+
 * { box-sizing: border-box; }
 
 [hidden] { display: none !important; }
@@ -444,4 +464,171 @@ body {
   }
   .card__thumb { forced-color-adjust: none; }
   .seed output { color: CanvasText; }
+}
+
+/* Campaña piloto: panel compacto sobre la vitrina. */
+.campaign {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.campaign[hidden] { display: none; }
+.campaign__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.campaign__title { margin: 0; font-size: 15px; letter-spacing: 0.04em; }
+.campaign__progress { color: var(--muted); font-size: 12px; }
+.campaign__bar {
+  height: 6px;
+  margin: 10px 0 12px;
+  background: var(--accent-soft);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.campaign__bar span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+.campaign__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 24px;
+}
+@media (max-width: 700px) {
+  .campaign__body { grid-template-columns: 1fr; }
+}
+.campaign__levels,
+.campaign__missions {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--muted);
+  display: grid;
+  gap: 4px;
+}
+.campaign__levels li[data-state='done'] { color: var(--ink); }
+.campaign__levels li[data-state='active'] { color: var(--accent); font-weight: 600; }
+.campaign__levels li[data-state='locked'] { opacity: 0.55; }
+.campaign__missions li[data-done='true'] { color: var(--ink); text-decoration: line-through; }
+.campaign__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.campaign__credits { color: var(--accent); font-size: 12px; }
+.campaign__foot .toolbar-button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.campaign__shop-wrap { grid-column: 1 / -1; }
+.campaign__shop-title {
+  margin: 4px 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.campaign__shop {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.campaign__shop-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.campaign__shop-item button { padding: 4px 8px; font-size: 11px; }
+
+/* Distintivo de checkpoint persistido en la tarjeta del juego. */
+.card__saved {
+  justify-self: start;
+  margin-top: 2px;
+  padding: 3px 8px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+}
+
+/* Tarjeta con partida guardada: enlace + borrado como hermanos. */
+.card-item { position: relative; }
+.card-item > .card { height: 100%; }
+.card__delete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: 10px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.card__delete:hover,
+.card__delete:focus-visible { border-color: var(--accent); color: var(--accent); }
+
+/* Resultado de una partida (captura policial en GTA 2D). */
+.run-result {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(8, 10, 18, 0.62);
+  backdrop-filter: blur(3px);
+}
+.run-result__card {
+  width: min(420px, 100%);
+  padding: 24px;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+}
+.run-result__kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.run-result__title {
+  margin: 6px 0 10px;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: 30px;
+  font-weight: 400;
+}
+.run-result__detail { margin: 0 0 18px; color: var(--muted); }
+.run-result__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Récord y logros del juego, visibles en la vitrina. */
+.card__stats {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.03em;
 }

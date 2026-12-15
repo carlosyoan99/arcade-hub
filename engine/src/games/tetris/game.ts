@@ -97,6 +97,10 @@ export interface TetrisState {
   combo: number;
   backToBack: number;
   tspinType: number;
+  /** Cosmético de campaña; solo afecta al render. */
+  skin: 'classic' | 'neon';
+  /** Tema de fondo; solo afecta al render. */
+  theme: 'classic' | 'dawn';
 }
 
 export function rotateBlocks(name: TetrisName, rot: number): Blocks {
@@ -243,6 +247,7 @@ function lockPiece(state: TetrisState, ctx: StepContext): void {
 
 function initialState(ctx: StepContext): TetrisState {
   const total = TETRIS.rows + TETRIS.hiddenRows;
+  const params = ctx.runConfig.params ?? {};
   const state: TetrisState = {
     grid: Array.from({ length: total }, () => Array<number>(TETRIS.cols).fill(0)),
     piece: null,
@@ -269,6 +274,8 @@ function initialState(ctx: StepContext): TetrisState {
     combo: 0,
     backToBack: 0,
     tspinType: 0,
+    skin: params.skin === 'neon' ? 'neon' : 'classic',
+    theme: params.theme === 'dawn' ? 'dawn' : 'classic',
   };
   spawn(state, ctx);
   return state;
@@ -463,13 +470,17 @@ export const tetrisGame = defineGame<TetrisState>({
     const gap = 16;
     const boardX = panelW + gap;
     const width = boardW + panelW * 2 + gap * 2;
-    const colors = [
-      '#64748b', '#22d3ee', '#facc15', '#c084fc', '#4ade80', '#fb7185', '#60a5fa', '#fb923c',
-    ];
+    const neon = state.skin === 'neon';
+    const dawn = state.theme === 'dawn';
+    const colors = neon
+      ? ['#64748b', '#00f5ff', '#ffe600', '#ff4fd8', '#39ff88', '#ff3b6b', '#5b8cff', '#ff9f1c']
+      : [
+          '#64748b', '#22d3ee', '#facc15', '#c084fc', '#4ade80', '#fb7185', '#60a5fa', '#fb923c',
+        ];
     ctx.clearRect(0, 0, width, boardH);
-    ctx.fillStyle = '#060918';
+    ctx.fillStyle = dawn ? '#2a1226' : '#060918';
     ctx.fillRect(0, 0, width, boardH);
-    ctx.fillStyle = 'rgba(15,23,42,0.85)';
+    ctx.fillStyle = dawn ? 'rgba(72,30,54,0.85)' : 'rgba(15,23,42,0.85)';
     ctx.fillRect(boardX, 0, boardW, boardH);
 
     ctx.strokeStyle = 'rgba(148,163,184,0.12)';

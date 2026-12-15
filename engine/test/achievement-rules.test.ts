@@ -46,8 +46,8 @@ function emit(
 }
 
 describe('reglas de logros declaradas por juego', () => {
-  it('los 32 juegos del catálogo tienen reglas válidas y únicas', () => {
-    expect(GAME_IDS).toHaveLength(32);
+  it('los 33 juegos del catálogo tienen reglas válidas y únicas', () => {
+    expect(GAME_IDS).toHaveLength(33);
     expect(Object.keys(ACHIEVEMENT_RULES).sort()).toEqual([...GAME_IDS].sort());
 
     for (const gameId of GAME_IDS) {

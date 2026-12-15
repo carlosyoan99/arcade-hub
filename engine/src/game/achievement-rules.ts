@@ -39,6 +39,8 @@ export const ACHIEVEMENT_RULES: Readonly<Record<string, readonly AchievementRule
   ],
   breakout: [
     { id: 'breakout_board_clear', title: 'Tablero limpio', event: 'boardClear' },
+    { id: 'breakout_perfect_board', title: 'Tablero impecable', event: 'perfectBoard' },
+    { id: 'breakout_perfect_five', title: 'Cinco impecables', event: 'perfectBoard', count: 5 },
   ],
   'burger-time': [
     { id: 'bt_first_cook', title: 'Primer burger', event: 'burger' },
@@ -145,6 +147,13 @@ export const ACHIEVEMENT_RULES: Readonly<Record<string, readonly AchievementRule
       field: 'score',
       min: 5000,
     },
+  ],
+  gta2d: [
+    { id: 'gta2d_first_delivery', title: 'Primer encargo', event: 'checkpoint' },
+    { id: 'gta2d_courier', title: 'Mensajero de la costa', event: 'checkpoint', count: 10 },
+    { id: 'gta2d_first_crime', title: 'Primera infracción', event: 'crime' },
+    { id: 'gta2d_first_bust', title: 'Capturado', event: 'busted' },
+    { id: 'gta2d_escape', title: 'Perdido de vista', event: 'heatCleared' },
   ],
   joust: [
     { id: 'joust_wave_ten', title: 'Oleada 10', event: 'levelUp', count: 10 },

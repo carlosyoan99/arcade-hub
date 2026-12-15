@@ -1,8 +1,27 @@
 import type { StepContext } from '../core/simulation.js';
-import type { ActionName } from '../core/types.js';
+import type { ActionName, RunConfig } from '../core/types.js';
 import type { ProgressionConfig } from '../progression/curve.js';
 
-export type GameMode = 'solo' | 'local' | 'vsAI' | 'online' | 'demo';
+/**
+ * Modos de juego. Las campañas de la Oleada 1+ conservan el `id` arcade y se
+ * distinguen por modo (`campaign`, `season`, `roadtrip`), nunca por id nuevo.
+ */
+export const GAME_MODES = [
+  'solo',
+  'local',
+  'vsAI',
+  'online',
+  'demo',
+  'campaign',
+  'season',
+  'roadtrip',
+] as const;
+
+export type GameMode = (typeof GAME_MODES)[number];
+
+export function isGameMode(value: unknown): value is GameMode {
+  return typeof value === 'string' && (GAME_MODES as readonly string[]).includes(value);
+}
 
 export interface GameMeta {
   readonly title: string;
@@ -31,6 +50,8 @@ export interface GameDefinition<S extends object> {
   readonly actions: readonly ActionName[];
   /** Curva de dificultad y patrones: datos, no lógica repetida en el juego. */
   readonly progression?: ProgressionConfig;
+  /** Run por defecto del juego cuando el host no inyecta una explícita. */
+  readonly runConfig?: RunConfig;
   init(seed: number, ctx: StepContext): S;
   step(state: S, ctx: StepContext): void;
   render?(r: unknown, state: S, alpha: number): void;

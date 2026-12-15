@@ -21,7 +21,14 @@ export { createScheduler, type Scheduler, type SchedulerSnapshot } from './core/
 export { createSimulation, type Simulation, type SimulationOptions, type SimulationSnapshot, type StepContext } from './core/simulation.js';
 export { createStateOps, type StateOps } from './core/state.js';
 export { createLoop, type EngineLoop, type LoopOptions } from './core/loop.js';
-export type { GameEvent, Tick, TimerId } from './core/types.js';
+export type {
+  GameEvent,
+  RunConfig,
+  RunParamValue,
+  Tick,
+  TimerId,
+} from './core/types.js';
+export * from './core/checkpoints.js';
 export {
   createActionState,
   type ActionSnapshot,
@@ -76,7 +83,7 @@ export {
   type FlappyPipe,
 } from './games/index.js';
 export { runHeadless, type HeadlessOptions, type HeadlessResult } from './tools/headless.js';
-export { inputsFromReplay, recordReplay } from './tools/replay.js';
+export * from './tools/replay.js';
 
 // Online (F5): protocolo versionado, lockstep y cliente de sala.
 export * from './net/protocol.js';
@@ -103,6 +110,9 @@ export * from './core/math.js';
 export * from './sim/grid.js';
 export * from './sim/collision.js';
 export * from './sim/pathfinding.js';
+export * from './sim/entity-registry.js';
+export * from './sim/spatial.js';
+export * from './sim/world.js';
 export {
   JUICE_EVENTS,
   isJuiceEvent,
@@ -112,6 +122,11 @@ export {
 } from './game/events.js';
 export { handleLifecycle, type LifecycleOptions, type PausableState } from './game/lifecycle.js';
 export { singlePlayerRules, type SinglePlayerRulesState } from './game/rules.js';
+export * from './game/level-graph.js';
+export * from './game/missions.js';
+export * from './game/economy.js';
+export * from './game/campaign.js';
+export * from './game/run-config.js';
 
 // Progreso persistente (P1): el motor coordina récords y logros, no cada juego.
 export * from './store/progress.js';
@@ -176,3 +191,7 @@ export * from './ui/settings.js';
 export * from './store/storage.js';
 export * from './store/scores.js';
 export * from './store/achievements.js';
+export * from './store/save-slots.js';
+export * from './store/campaign-save.js';
+export * from './store/run-save.js';
+export * from './store/remote-sync.js';

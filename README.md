@@ -1,10 +1,10 @@
 # Arcade Engine
 
-El repo contiene el motor determinista con los 32 juegos migrados, el servidor de salas online y el HUB estático generado desde `engine/`. El Arcade Hub legacy fue **retirado** el 26-nov-2026; su registro histórico queda en `docs/`.
+El repo contiene el motor determinista con los 32 juegos migrados más GTA 2D, el servidor de salas online y el HUB estático generado desde `engine/`. El Arcade Hub legacy fue **retirado** el 26-nov-2026; su registro histórico queda en `docs/`.
 
 | Parte | Estado | Tecnología |
 | --- | --- | --- |
-| **`engine/` — Arcade Engine** | Activo: 32 juegos y HUB sin iframes | TypeScript estricto + Vite + Vitest |
+| **`engine/` — Arcade Engine** | Activo: 33 juegos y HUB sin iframes | TypeScript estricto + Vite + Vitest |
 | `server/` — salas online | Activo (F5) | Node + `ws`, lockstep determinista |
 | `index.html` + `assets/` (raíz) | Generados por `npm run build:hub` | HTML estático, sin build step en producción |
 
@@ -48,7 +48,7 @@ engine/
     sim/         grid, collision, pathfinding (servicios compartidos)
     progression/ curvas de nivel, DDA acotado, selector de patrones
     game/        contrato defineGame, adaptador, lifecycle, reglas, eventos
-    games/       los 32 juegos migrados (`engine/src/games/<id>/game.ts`)
+    games/       33 juegos (`engine/src/games/<id>/game.ts`; GTA 2D en `gta2d/`)
     ai/          MLP, neuroevolución, agentes, trainer headless, dificultad
     render/      canvas2d, cámara, sprites, partículas, fanout de eventos
     audio/       synth, music, manager
@@ -84,7 +84,7 @@ export const miJuego = defineGame<MiEstado>({
 
 ## Estado de migración
 
-- ✅ Catálogo completo: los 32 juegos migrados e integrados en `engine/src/games/index.ts` (`GAME_IDS`).
+- ✅ Catálogo completo: los 32 juegos migrados e integrados en `engine/src/games/index.ts` (`GAME_IDS`), más `gta2d` (ciudad procedural, conducción y tráfico).
 - ✅ 334 tests en verde, `tsc` limpio, build de librería y del HUB OK. Golden hash `2e062b88-168`.
 - ✅ HUB nuevo sin iframes publicado en la raíz; legacy retirado (ver `docs/plan-retirada-legacy.md`).
 - ⏳ Pendientes: F5 online y F6 pulido (ver `TODO.md`).

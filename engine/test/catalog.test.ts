@@ -4,9 +4,9 @@ import { gameSimulationOptions } from '../src/game/adapter.js';
 import { runHeadless } from '../src/tools/headless.js';
 
 describe('catálogo completo del motor', () => {
-  it('tiene los 32 juegos con ids únicos', () => {
-    expect(GAMES).toHaveLength(32);
-    expect(new Set(GAME_IDS).size).toBe(32);
+  it('tiene los 33 juegos con ids únicos', () => {
+    expect(GAMES).toHaveLength(33);
+    expect(new Set(GAME_IDS).size).toBe(33);
     expect(findGame('pong')?.id).toBe('pong');
     expect(findGame('no-existe')).toBeUndefined();
   });

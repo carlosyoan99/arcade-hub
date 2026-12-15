@@ -74,6 +74,10 @@ export interface SpaceInvadersState {
   score: number;
   lives: number;
   wave: number;
+  /** Oleadas superadas sin perder una vida: objetivo de ronda. */
+  flawlessWaves: number;
+  /** Vidas al empezar la oleada actual. */
+  livesAtWaveStart: number;
   over: boolean;
   paused: boolean;
   ticks: number;
@@ -164,6 +168,8 @@ function reset(state: SpaceInvadersState, ctx: StepContext): void {
   state.score = 0;
   state.lives = SPACE_INVADERS.startLives;
   state.wave = 1;
+  state.flawlessWaves = 0;
+  state.livesAtWaveStart = SPACE_INVADERS.startLives;
   state.over = false;
   state.paused = false;
   state.ticks = 0;
@@ -196,7 +202,14 @@ function loseLife(state: SpaceInvadersState, ctx: StepContext): void {
 }
 
 function nextWave(state: SpaceInvadersState, ctx: StepContext): void {
+  if (state.lives === state.livesAtWaveStart) {
+    const bonus = 500 + state.wave * 100;
+    state.flawlessWaves++;
+    state.score += bonus;
+    ctx.emit('flawlessWave', { wave: state.wave, bonus });
+  }
   state.wave++;
+  state.livesAtWaveStart = state.lives;
   state.progress += 500;
   buildInvaders(state);
   buildShields(state);
@@ -220,7 +233,7 @@ export const spaceInvadersGame = defineGame<SpaceInvadersState>({
     ],
     pointsPerLevel: 1200,
     dda: { enabled: true, window: 360, maxAdjust: 0.08 },
-    patterns: ['dive', 'sweep', 'shield'],
+    patterns: ['dive', 'sweep', 'shield', 'pincer', 'spiral'],
     avoidRepeat: 2,
   },
 
@@ -235,6 +248,8 @@ export const spaceInvadersGame = defineGame<SpaceInvadersState>({
       score: 0,
       lives: SPACE_INVADERS.startLives,
       wave: 1,
+      flawlessWaves: 0,
+      livesAtWaveStart: SPACE_INVADERS.startLives,
       over: false,
       paused: false,
       ticks: 0,
@@ -278,13 +293,16 @@ export const spaceInvadersGame = defineGame<SpaceInvadersState>({
     if (alive.length > 0) {
       const ratio = alive.length / (SPACE_INVADERS.rows * SPACE_INVADERS.cols);
       const pattern = ctx.progression.nextPattern();
-      const interval = invaderInterval(ratio, state.wave, speed) * (pattern === 'sweep' ? 0.8 : 1);
+      const patternFactor =
+        pattern === 'sweep' ? 0.8 : pattern === 'pincer' ? 0.9 : pattern === 'spiral' ? 1.15 : 1;
+      const interval = invaderInterval(ratio, state.wave, speed) * patternFactor;
+      const stepX = pattern === 'pincer' ? 14 : pattern === 'spiral' ? 10 : 12;
       state.moveTimer += dt;
       while (state.moveTimer >= interval) {
         state.moveTimer -= interval;
         let hitEdge = false;
         for (const invader of alive) {
-          invader.x += state.invDir * 12;
+          invader.x += state.invDir * stepX;
           if (invader.x > SPACE_INVADERS.width - 20 || invader.x < 20) hitEdge = true;
           if (invader.y + SPACE_INVADERS.invaderH > SPACE_INVADERS.shieldY + 20) state.reachedBottom = true;
         }
@@ -535,6 +553,8 @@ export const spaceInvadersGame = defineGame<SpaceInvadersState>({
     ctx.fillText(`VIDAS ${state.lives}`, 12, 42);
     ctx.textAlign = 'right';
     ctx.fillText(`OLEADA ${state.wave}`, SPACE_INVADERS.width - 12, 22);
+    ctx.fillStyle = '#facc15';
+    ctx.fillText(`PERFECT ${state.flawlessWaves}`, SPACE_INVADERS.width - 12, 42);
     if (state.paused || state.over) {
       ctx.textAlign = 'center';
       ctx.font = 'bold 32px monospace';

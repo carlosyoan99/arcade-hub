@@ -10,7 +10,7 @@ import {
 import { createRNG, type RNG } from './rng.js';
 import { createScheduler, type Scheduler, type SchedulerSnapshot } from './scheduler.js';
 import { createStateOps } from './state.js';
-import type { TimerId } from './types.js';
+import { DEFAULT_RUN_CONFIG, type RunConfig, type TimerId } from './types.js';
 import { createActionState, type ActionSnapshot, type ActionState } from '../input/actions.js';
 import { applyInputFrame, type InputFrame } from '../input/virtual.js';
 import { COLLISION_SERVICE, createCollisionService } from '../sim/collision.js';
@@ -41,6 +41,8 @@ export interface StepContext {
   readonly scheduler: Scheduler;
   readonly actions: ActionState;
   readonly services: ServiceRegistry;
+  /** Run inmutable inyectada por el host; por defecto la arcade. */
+  readonly runConfig: RunConfig;
   /** Curva de dificultad y variedad, con estado incluido en el snapshot. */
   readonly progression: ProgressionService;
   /** Stream de RNG derivado, aislado del RNG principal del juego. */
@@ -53,6 +55,8 @@ export interface SimulationOptions<S extends object> {
   readonly seed: number;
   readonly tickRate?: number;
   readonly plugins?: readonly EnginePlugin[];
+  /** Run inmutable de la partida; no entra en el estado ni en el hash. */
+  readonly runConfig?: RunConfig;
   init(seed: number, ctx: StepContext): S;
   step(state: S, ctx: StepContext): void;
 }
@@ -92,6 +96,7 @@ export function createSimulation<S extends object>(options: SimulationOptions<S>
   const services = createServiceRegistry();
   const stateOps = createStateOps<S>();
   const envelopeOps = createStateOps<Record<string, unknown>>();
+  const runConfig = options.runConfig ?? DEFAULT_RUN_CONFIG;
 
   const ctx: StepContext = {
     clock,
@@ -100,6 +105,7 @@ export function createSimulation<S extends object>(options: SimulationOptions<S>
     scheduler,
     actions,
     services,
+    runConfig,
     get seed(): number {
       return options.seed;
     },

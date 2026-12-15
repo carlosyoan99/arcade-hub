@@ -53,6 +53,12 @@ export interface BreakoutState {
   bricksBroken: number;
   /** Tableros vaciados: cada uno sube de nivel (curva declarativa 1 tablero/nivel). */
   boardsCleared: number;
+  /** Tableros vaciados sin perder una vida: objetivo de ronda. */
+  perfectBoards: number;
+  /** Vidas al empezar el tablero actual. */
+  livesAtBoardStart: number;
+  /** Evita premiar dos veces el mismo tablero. */
+  boardRewarded: boolean;
   ballSpeed: number;
   serving: boolean;
   over: boolean;
@@ -69,6 +75,17 @@ function buildBricks(pattern: string | null): BreakoutBrick[] {
   for (let row = 0; row < BREAKOUT.brickRows; row++) {
     for (let col = 0; col < BREAKOUT.brickCols; col++) {
       if (pattern === 'bank' && (row + col) % 5 === 0) continue;
+      if (
+        pattern === 'fortress' &&
+        row >= 3 &&
+        row <= 6 &&
+        col >= 3 &&
+        col <= 10 &&
+        (row + col) % 3 !== 0
+      ) {
+        continue;
+      }
+      if (pattern === 'zigzag' && (col + Math.floor(row / 2)) % 4 === 0) continue;
       const power = pattern === 'power' && (row * BREAKOUT.brickCols + col) % 11 === 0;
       bricks.push({
         x: startX + col * (BREAKOUT.brickW + BREAKOUT.brickGap),
@@ -100,6 +117,9 @@ function initialState(ctx: StepContext): BreakoutState {
     level: 1,
     bricksBroken: 0,
     boardsCleared: 0,
+    perfectBoards: 0,
+    livesAtBoardStart: BREAKOUT.lives,
+    boardRewarded: false,
     ballSpeed: BREAKOUT.launchSpeed,
     serving: true,
     over: false,
@@ -126,7 +146,7 @@ export const breakoutGame = defineGame<BreakoutState>({
     ],
     pointsPerLevel: 1,
     dda: { enabled: true, window: 300, maxAdjust: 0.08 },
-    patterns: ['straight', 'bank', 'power'],
+    patterns: ['straight', 'bank', 'power', 'fortress', 'zigzag'],
     avoidRepeat: 2,
   },
 
@@ -138,6 +158,15 @@ export const breakoutGame = defineGame<BreakoutState>({
     const generation = state.generation;
     // El original completa el nivel al vaciar el tablero, no al romper N ladrillos.
     if (state.bricks.length > 0 && state.bricks.every((brick) => !brick.alive)) {
+      if (!state.boardRewarded) {
+        state.boardRewarded = true;
+        if (state.lives === state.livesAtBoardStart) {
+          const bonus = 250 * state.level;
+          state.perfectBoards++;
+          state.score += bonus;
+          ctx.emit('perfectBoard', { level: state.level, bonus });
+        }
+      }
       state.boardsCleared++;
       ctx.emit('boardClear', { level: state.level });
     }
@@ -157,6 +186,8 @@ export const breakoutGame = defineGame<BreakoutState>({
       state.level = progress.level + 1;
       state.ballSpeed = Math.min(BREAKOUT.maxSpeed, state.ballSpeed * BREAKOUT.levelSpeedGrowth);
       state.bricks = buildBricks(ctx.progression.nextPattern() ?? 'straight');
+      state.livesAtBoardStart = state.lives;
+      state.boardRewarded = false;
       parkBall(state);
       ctx.emit('levelUp', { level: state.level });
       ctx.schedule(2, () => {
@@ -374,6 +405,9 @@ export const breakoutGame = defineGame<BreakoutState>({
     ctx.fillText(`PTS ${state.score}`, 12, 24);
     ctx.textAlign = 'right';
     ctx.fillText(`LV ${state.level}`, width - 12, 24);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#facc15';
+    ctx.fillText(`PERFECT ${state.perfectBoards}`, width / 2, 24);
     ctx.textAlign = 'left';
     for (let i = 0; i < BREAKOUT.lives; i++) {
       ctx.fillStyle = i < state.lives ? '#ff4d6d' : '#1e293b';
