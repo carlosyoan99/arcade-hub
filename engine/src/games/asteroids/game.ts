@@ -6,6 +6,7 @@ import { singlePlayerRules } from '../../game/rules.js';
 import type { CollisionService } from '../../sim/collision.js';
 
 /** Asteroids — campo envolvente, inercia, fragmentación y sub-pasos anti-tunneling. */
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const ASTEROIDS = {
   width: 800,
   height: 600,
@@ -528,11 +529,11 @@ export const asteroidsGame = defineGame<AsteroidsState>({
     if (!ctx || typeof ctx.clearRect !== 'function') return;
     ctx.save();
     ctx.clearRect(0, 0, ASTEROIDS.width, ASTEROIDS.height);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, ASTEROIDS.width, ASTEROIDS.height);
 
     // Estrellas fijas con patrón determinista (sin RNG ni reloj).
-    ctx.fillStyle = '#16233a';
+    ctx.fillStyle = ARCADE_PALETTE.line;
     for (let i = 0; i < 48; i++) {
       ctx.fillRect((i * 137) % ASTEROIDS.width, (i * 79) % ASTEROIDS.height, 2, 2);
     }
@@ -552,7 +553,7 @@ export const asteroidsGame = defineGame<AsteroidsState>({
     };
     ctx.lineWidth = 2;
     for (const rock of state.asteroids) {
-      const color = rock.size === 0 ? '#5ef2ff' : rock.size === 1 ? '#38f5a3' : '#ffb347';
+      const color = rock.size === 0 ? ARCADE_PALETTE.cyan : rock.size === 1 ? ARCADE_PALETTE.primary : ARCADE_PALETTE.points;
       drawWrapped(rock.x, rock.y, (px, py) => {
         ctx.strokeStyle = color;
         ctx.beginPath();
@@ -564,12 +565,12 @@ export const asteroidsGame = defineGame<AsteroidsState>({
       });
     }
     for (const bullet of state.bullets) {
-      ctx.fillStyle = bullet.hostile ? '#ff3fa4' : '#ffd166';
+      ctx.fillStyle = bullet.hostile ? ARCADE_PALETTE.rose : ARCADE_PALETTE.points;
       drawWrapped(bullet.x, bullet.y, (px, py) => ctx.fillRect(px - 2, py - 2, 4, 4));
     }
     const saucer = state.saucer;
     if (saucer) {
-      ctx.strokeStyle = '#ffb347';
+      ctx.strokeStyle = ARCADE_PALETTE.points;
       drawWrapped(saucer.x, saucer.y, (px, py) => {
         ctx.beginPath();
         ctx.moveTo(px - 16, py - 4);
@@ -592,7 +593,7 @@ export const asteroidsGame = defineGame<AsteroidsState>({
       ctx.globalAlpha = blink;
       ctx.translate(px, py);
       ctx.rotate(ship.angle);
-      ctx.strokeStyle = '#ff3fa4';
+      ctx.strokeStyle = ARCADE_PALETTE.rose;
       ctx.beginPath();
       ctx.moveTo(16, 0);
       ctx.lineTo(-11, -9);
@@ -600,9 +601,10 @@ export const asteroidsGame = defineGame<AsteroidsState>({
       ctx.lineTo(-11, 9);
       ctx.closePath();
       ctx.stroke();
+      ctx.shadowBlur = 0;
       const speed = Math.hypot(ship.vx, ship.vy);
       if (speed > 40) {
-        ctx.strokeStyle = '#5ef2ff';
+        ctx.strokeStyle = ARCADE_PALETTE.cyan;
         ctx.beginPath();
         ctx.moveTo(-7, -4);
         ctx.lineTo(-16 - speed / 60, 0);
@@ -613,7 +615,7 @@ export const asteroidsGame = defineGame<AsteroidsState>({
     });
     // Destello breve de invulnerabilidad.
     if (state.invuln > 0) {
-      ctx.strokeStyle = '#ffd166';
+      ctx.strokeStyle = ARCADE_PALETTE.points;
       ctx.globalAlpha = 0.3 + 0.25 * Math.sin(state.invuln * 10);
       drawWrapped(ship.x, ship.y, (px, py) => {
         ctx.beginPath();
@@ -623,19 +625,19 @@ export const asteroidsGame = defineGame<AsteroidsState>({
       ctx.globalAlpha = 1;
     }
 
-    ctx.font = '16px monospace';
+    ctx.font = '16px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#5ef2ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`PTS ${state.score}`, 14, 24);
     ctx.fillText(`VIDAS ${state.lives}`, 14, 44);
     ctx.textAlign = 'right';
     ctx.fillText(`OLEADA ${state.wave}`, ASTEROIDS.width - 14, 24);
-    ctx.fillStyle = '#facc15';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.fillText(`PERFECT ${state.flawlessWaves}`, ASTEROIDS.width - 14, 44);
     if (state.paused || state.over) {
       ctx.textAlign = 'center';
-      ctx.font = 'bold 32px monospace';
-      ctx.fillStyle = '#ff3fa4';
+      ctx.font = 'bold 32px "Press Start 2P", monospace';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillText(state.over ? 'FIN' : 'PAUSA', ASTEROIDS.width / 2, ASTEROIDS.height / 2);
     }
     ctx.restore();

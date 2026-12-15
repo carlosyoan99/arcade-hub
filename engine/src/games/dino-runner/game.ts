@@ -5,6 +5,7 @@ import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 import { COLLISION_SERVICE, type CollisionService } from '../../sim/collision.js';
 
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const DINO = {
   width: 800,
   height: 400,
@@ -281,12 +282,12 @@ export const dinoGame = defineGame<DinoState>({
       sky.addColorStop(1, '#1b2445');
     } else {
       sky.addColorStop(0, '#7dd3fc');
-      sky.addColorStop(1, '#fef3c7');
+      sky.addColorStop(1, ARCADE_PALETTE.points);
     }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
 
-    ctx.fillStyle = night ? '#e2e8f0' : '#fff7ae';
+    ctx.fillStyle = night ? ARCADE_PALETTE.ink : '#fff7ae';
     ctx.beginPath();
     ctx.arc(width - 90, night ? 70 : 80, night ? 30 : 36, 0, Math.PI * 2);
     ctx.fill();
@@ -300,7 +301,7 @@ export const dinoGame = defineGame<DinoState>({
 
     ctx.fillStyle = night ? '#263149' : '#d6d3a6';
     ctx.fillRect(0, groundY, width, height - groundY);
-    ctx.fillStyle = night ? '#475569' : '#78716c';
+    ctx.fillStyle = night ? ARCADE_PALETTE.line : '#78716c';
     const offset = Math.floor(state.distance) % 40;
     for (let x = -offset; x < width; x += 40) ctx.fillRect(x, groundY + 24, 20, 3);
 
@@ -313,7 +314,7 @@ export const dinoGame = defineGame<DinoState>({
         ctx.fillRect(obstacle.x + obstacle.w / 2, obstacle.y + obstacle.h * 0.45, 6, obstacle.h * 0.2);
       } else {
         const wing = Math.sin(obstacle.phase) * 6;
-        ctx.fillStyle = night ? '#f472b6' : '#be123c';
+        ctx.fillStyle = night ? ARCADE_PALETTE.rose : '#be123c';
         ctx.fillRect(obstacle.x - obstacle.w / 2, obstacle.y + 4, obstacle.w, obstacle.h - 8);
         ctx.beginPath();
         ctx.moveTo(obstacle.x - 8, obstacle.y + 6);
@@ -333,19 +334,22 @@ export const dinoGame = defineGame<DinoState>({
     const w = state.ducking && state.onGround ? DINO.duckW : DINO.standW;
     const h = state.ducking && state.onGround ? DINO.duckH : DINO.standH;
     const top = state.y - h;
-    ctx.fillStyle = night ? '#a3e635' : '#365314';
+    ctx.shadowColor = night ? ARCADE_PALETTE.primary : '#365314';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = night ? ARCADE_PALETTE.primary : '#365314';
     ctx.fillRect(DINO.x, top, w, h);
-    ctx.fillStyle = night ? '#0f172a' : '#f8fafc';
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = night ? ARCADE_PALETTE.bg : ARCADE_PALETTE.ink;
     ctx.fillRect(DINO.x + w - 10, top + 8, 5, 5);
     const stride = Math.floor(state.ticks / 5) % 2 === 0 ? 4 : -2;
     ctx.fillStyle = night ? '#65a30d' : '#1a2e05';
     ctx.fillRect(DINO.x + 5 + stride, state.y - 6, 8, 6);
     ctx.fillRect(DINO.x + w - 13 - stride, state.y - 6, 8, 6);
 
-    ctx.fillStyle = night ? '#e2e8f0' : '#1c1917';
-    ctx.font = 'bold 18px monospace';
+    ctx.fillStyle = night ? ARCADE_PALETTE.ink : '#1c1917';
+    ctx.font = 'bold 18px "Press Start 2P", monospace';
     ctx.fillText(`${String(state.score).padStart(5, '0')} m`, width - 110, 32);
-    ctx.font = '12px monospace';
+    ctx.font = '12px "Press Start 2P", monospace';
     ctx.fillText(night ? 'NOCHE' : 'DÍA', 14, 26);
   },
 

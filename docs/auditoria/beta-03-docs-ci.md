@@ -40,7 +40,7 @@ bloqueantes son de alcance documental/CI y los heredados de la auditoría de red
   (snapshot `joined` inválido al migrar host sin jugadores), R2 (desconexión remota no
   gestionada / callbacks que pueden lanzar) y R3 (payload y ritmo sin límites)».
 - `docs/auditoria/beta-03-red.md:19` los etiqueta como «Bloqueantes para RC».
-- `docs/informe-caracteristicas-juegos.md:139` dice que la versión pasó a `0.3.0-beta.0`
+- `docs/informe-caracteristicas-juegos.md:139` dice que la versión pasó a `0.3.1-beta.0`
   «para una última auditoría; no se promociona a `rc` sin la aprobación explícita del
   usuario tras esa auditoría»: coherente con no promocionar, pero **no registra** qué
   pasó con R1-R3. En la instantánea auditada no había cierre ni commit de fix (sí cambios
@@ -57,12 +57,12 @@ bloqueantes son de alcance documental/CI y los heredados de la auditoría de red
 
 - `TODO.md:3`: «Versión `1.0.0-rc.0` (pre-release; `1.0.0` definitiva tras verificar el despliegue)».
 - `TODO.md:24`: «promocionar `1.0.0-rc.0` → `1.0.0`».
-- Realidad: `package.json:3` y `engine/package.json:3` = `0.3.0-beta.0`;
+- Realidad: `package.json:3` y `engine/package.json:3` = `0.3.1-beta.0`;
   `docs/estandar-juego-y-hub.md:8` = «No hay `rc` hasta cerrar los hallazgos de esta beta»;
   `docs/auditoria/beta-03-red.md:196` dice explícitamente que no está lista para RC.
 - **Impacto:** contradicción directa sobre el estado de release; el roadmap induce a
   promocionar una versión inexistente.
-- **Acción:** cambiar TODO a `0.3.0-beta.0` y condicionar el salto a `rc` al cierre de B-01.
+- **Acción:** cambiar TODO a `0.3.1-beta.0` y condicionar el salto a `rc` al cierre de B-01.
 
 #### A-02 — La auditoría del HUB sigue marcando como P0 pendiente lo que el informe consolidado da por cerrado
 
@@ -215,7 +215,7 @@ bloqueantes son de alcance documental/CI y los heredados de la auditoría de red
 - `docs/DDT-F0-fundamentos.md:37`: «las regresiones … quedaron corregidas en
   `0.2.0-beta.0`». Es el único hallazgo del patrón `0.2.0-beta.0` en la documentación
   objetivo (ocupación ya actualizada en los otros 6 archivos por `e4ddd28`).
-- `README.md:103` ya apunta a `0.3.0-beta.0`.
+- `README.md:103` ya apunta a `0.3.1-beta.0`.
 - **Acción:** marcar como histórico con fecha o eliminar si se quiere cero referencias.
 
 #### C-02 — `ws` duplicado entre root y servidor
@@ -243,7 +243,7 @@ bloqueantes son de alcance documental/CI y los heredados de la auditoría de red
 
 #### C-04 — Versionado de workspaces heterogéneo sin justificación documentada
 
-- `package.json:3` y `engine/package.json:3`: `0.3.0-beta.0`;
+- `package.json:3` y `engine/package.json:3`: `0.3.1-beta.0`;
   `server/package.json:3`: `0.1.0-alpha.0`; `protocol/package.json:3`: `1.0.0`.
 - **Acción:** documentar que `protocol` sigue semver de contrato y `server` va en alpha,
   o alinear antes de RC.
@@ -290,7 +290,7 @@ referenciados por `index.html`; no hay huérfanos. No hay `<iframe>` en el HTML 
 ## 4. Bloqueantes para RC (resumen)
 
 1. **B-01** — R1-R3 de `docs/auditoria/beta-03-red.md:196-200` siguen sin cierre documentado.
-2. **A-01** — `TODO.md:3,24` anuncia `1.0.0-rc.0` cuando la versión real es `0.3.0-beta.0`.
+2. **A-01** — `TODO.md:3,24` anuncia `1.0.0-rc.0` cuando la versión real es `0.3.1-beta.0`.
 3. **A-02** — `hub-y-estandar.md:149-160,188` declara 10 P0 pendientes / sin verificar
    frente al cierre documentado en `informe-caracteristicas-juegos.md:116-123`.
 4. **A-03** — `deploy.yml` puede publicar con E2E en rojo (`e2e.yml` es independiente).

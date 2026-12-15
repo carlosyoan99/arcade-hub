@@ -12,6 +12,7 @@ import type { StepContext } from '../../core/simulation.js';
  * enemigos camuflados/voladores. La persistencia vive en el estado de la
  * simulación (sin localStorage/DOM), conservando todas las mecánicas.
  */
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const NEON_NEXUS = {
   arenaR: 340,
   towerR: 28,
@@ -717,7 +718,7 @@ export const neonNexusGame = defineGame<NexusState>({
 
     ctx.save();
     ctx.clearRect(0, 0, S, S);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, S, S);
     ctx.strokeStyle = '#141a33';
     ctx.lineWidth = 1;
@@ -736,7 +737,7 @@ export const neonNexusGame = defineGame<NexusState>({
       ctx.arc(c, c, (NEON_NEXUS.arenaR * r) / 4, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.strokeStyle = state.cleared ? '#ffd166' : '#25f4e6';
+    ctx.strokeStyle = state.cleared ? ARCADE_PALETTE.points : ARCADE_PALETTE.cyan;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(c, c, NEON_NEXUS.arenaR, 0, Math.PI * 2);
@@ -746,8 +747,11 @@ export const neonNexusGame = defineGame<NexusState>({
       ctx.save();
       ctx.translate(c + resource.x, c + resource.y);
       ctx.rotate(state.ticks * 0.05);
-      ctx.fillStyle = '#ffd166';
+      ctx.shadowColor = ARCADE_PALETTE.points;
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.fillRect(-3, -3, 6, 6);
+      ctx.shadowBlur = 0;
       ctx.restore();
     }
 
@@ -756,17 +760,17 @@ export const neonNexusGame = defineGame<NexusState>({
       const ey = c + enemy.y;
       const color =
         enemy.type === 'boss'
-          ? '#ff3f6e'
+          ? ARCADE_PALETTE.rose
           : enemy.type === 'camo'
-            ? enemy.detected ? '#b56bff' : '#4a4266'
+            ? enemy.detected ? ARCADE_PALETTE.fuchsia : '#4a4266'
             : enemy.type === 'flying'
-              ? '#7df9ff'
+              ? ARCADE_PALETTE.cyan
               : enemy.type === 'hexagon'
-                ? '#ff9f43'
+                ? ARCADE_PALETTE.points
                 : enemy.type === 'diamond'
-                  ? '#ffd166'
+                  ? ARCADE_PALETTE.points
                   : enemy.type === 'square'
-                    ? '#25f4e6'
+                    ? ARCADE_PALETTE.cyan
                     : '#9be36b';
       const sides =
         enemy.type === 'triangle' || enemy.type === 'camo'
@@ -801,14 +805,14 @@ export const neonNexusGame = defineGame<NexusState>({
       }
       ctx.restore();
       if (enemy.type === 'boss' || enemy.hp < enemy.maxHp) {
-        ctx.fillStyle = '#1b2440';
+        ctx.fillStyle = ARCADE_PALETTE.bg;
         ctx.fillRect(ex - enemy.r, ey - enemy.r - 10, enemy.r * 2, 4);
-        ctx.fillStyle = '#ff3f6e';
+        ctx.fillStyle = ARCADE_PALETTE.rose;
         ctx.fillRect(ex - enemy.r, ey - enemy.r - 10, enemy.r * 2 * clamp(enemy.hp / Math.max(1, enemy.maxHp), 0, 1), 4);
       }
     }
 
-    ctx.strokeStyle = '#fff3a0';
+    ctx.strokeStyle = ARCADE_PALETTE.points;
     ctx.lineWidth = 2;
     for (const projectile of state.projectiles) {
       ctx.beginPath();
@@ -826,14 +830,14 @@ export const neonNexusGame = defineGame<NexusState>({
     ctx.lineTo(state.aimX * NEON_NEXUS.arenaR * 0.7, state.aimY * NEON_NEXUS.arenaR * 0.7);
     ctx.stroke();
     ctx.rotate(state.ticks * 0.02);
-    ctx.strokeStyle = '#25f4e6';
+    ctx.strokeStyle = ARCADE_PALETTE.cyan;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(0, 0, NEON_NEXUS.towerR + 8, 0, Math.PI * 1.6);
     ctx.stroke();
     ctx.rotate(-state.ticks * 0.07);
-    ctx.fillStyle = tower.lastHit < 0.2 && state.ticks % 6 < 3 ? '#ffffff' : '#1a2f5c';
-    ctx.strokeStyle = '#7df9ff';
+    ctx.fillStyle = tower.lastHit < 0.2 && state.ticks % 6 < 3 ? ARCADE_PALETTE.white : '#1a2f5c';
+    ctx.strokeStyle = ARCADE_PALETTE.cyan;
     ctx.lineWidth = 3;
     ctx.beginPath();
     for (let k = 0; k <= 6; k++) {
@@ -845,7 +849,7 @@ export const neonNexusGame = defineGame<NexusState>({
     }
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#25f4e6';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.beginPath();
     ctx.arc(0, 0, NEON_NEXUS.towerR * 0.4, 0, Math.PI * 2);
     ctx.fill();
@@ -858,7 +862,7 @@ export const neonNexusGame = defineGame<NexusState>({
       ctx.beginPath();
       ctx.arc(c + tower.x, c + tower.y, NEON_NEXUS.towerR + 14, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = '#b56bff';
+      ctx.strokeStyle = ARCADE_PALETTE.fuchsia;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(c + tower.x, c + tower.y, NEON_NEXUS.towerR + 19, 0, Math.PI * 2);
@@ -867,7 +871,7 @@ export const neonNexusGame = defineGame<NexusState>({
 
     const bossFlash = state.enemies.some((enemy) => enemy.type === 'boss');
     if (bossFlash) {
-      ctx.strokeStyle = state.ticks % 12 < 6 ? '#ff3f6e' : '#5c1230';
+      ctx.strokeStyle = state.ticks % 12 < 6 ? ARCADE_PALETTE.rose : '#5c1230';
       ctx.lineWidth = 4;
       ctx.strokeRect(2, 2, S - 4, S - 4);
     }
@@ -875,32 +879,32 @@ export const neonNexusGame = defineGame<NexusState>({
       ctx.textAlign = 'center';
       if (state.cleared) {
         ctx.fillStyle = 'rgba(255, 209, 102, 0.85)';
-        ctx.font = 'bold 28px ui-monospace, monospace';
+        ctx.font = 'bold 28px "Press Start 2P", monospace';
         ctx.fillText(`OLEADA ${state.wave}`, c, c);
       }
       if (state.offerPending || state.shopOpen) {
-        ctx.fillStyle = '#7df9ff';
-        ctx.font = '18px ui-monospace, monospace';
+        ctx.fillStyle = ARCADE_PALETTE.cyan;
+        ctx.font = '18px "Press Start 2P", monospace';
         ctx.fillText(state.shopOpen ? 'TIENDA' : 'ELIGE CARTA', c, c + 34);
       }
     }
 
     ctx.fillStyle = 'rgba(4, 6, 20, 0.82)';
     ctx.fillRect(0, 0, S, 44);
-    ctx.font = '14px ui-monospace, monospace';
+    ctx.font = '14px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#7df9ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`OLEADA ${state.wave} · BAJAS ${state.kills}`, 12, 20);
-    ctx.fillStyle = '#1b2440';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(12, 28, 180, 6);
     ctx.fillStyle = '#ff5b7a';
     ctx.fillRect(12, 28, 180 * clamp(tower.hp / Math.max(1, tower.maxHp), 0, 1), 6);
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#ffd166';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.fillText(`PTS ${state.score}  ★${state.stars}  CR ${state.coins}`, S - 12, 20);
-    ctx.fillStyle = '#1b2440';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(S - 192, 28, 180, 6);
-    ctx.fillStyle = tower.maxShield > 0 ? '#7df9ff' : '#39415f';
+    ctx.fillStyle = tower.maxShield > 0 ? ARCADE_PALETTE.cyan : '#39415f';
     ctx.fillRect(S - 192, 28, 180 * (tower.maxShield > 0 ? clamp(tower.shield / tower.maxShield, 0, 1) : 0), 6);
     ctx.restore();
   },

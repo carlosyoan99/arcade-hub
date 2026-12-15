@@ -3,6 +3,7 @@ import type { StepContext } from '../../core/simulation.js';
 import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 import { defineGame } from '../../game/contract.js';
+import { ARCADE_PALETTE } from '../../core/palette.js';
 import { COLLISION_SERVICE, type CollisionService } from '../../sim/collision.js';
 
 export const BREAKOUT = {
@@ -340,10 +341,17 @@ export const breakoutGame = defineGame<BreakoutState>({
     const { width } = BREAKOUT;
     const height = BREAKOUT.height;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#070b1c';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, width, height);
+    // Rejilla sutil de fondo.
+    ctx.strokeStyle = 'rgba(148,163,184,0.06)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
+    for (let y = 0; y <= height; y += 40) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
+    ctx.stroke();
 
-    const palette = ['#22d3ee', '#38bdf8', '#818cf8', '#c084fc', '#f472b6', '#fb7185', '#fb923c', '#facc15'];
+    const palette = [ARCADE_PALETTE.cyan, ARCADE_PALETTE.sky, ARCADE_PALETTE.fuchsia, ARCADE_PALETTE.fuchsia, ARCADE_PALETTE.rose, ARCADE_PALETTE.rose, ARCADE_PALETTE.points, ARCADE_PALETTE.points];
     for (const brick of state.bricks) {
       if (!brick.alive) continue;
       const row = clamp(
@@ -353,13 +361,21 @@ export const breakoutGame = defineGame<BreakoutState>({
       );
       const bx = brick.x - BREAKOUT.brickW / 2;
       const by = brick.y - BREAKOUT.brickH / 2;
+      // Sombra inferior (bisel).
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(bx, by + BREAKOUT.brickH - 3, BREAKOUT.brickW, 3);
       ctx.fillStyle = palette[row]!;
-      ctx.fillRect(bx, by, BREAKOUT.brickW, BREAKOUT.brickH);
-      ctx.fillStyle = 'rgba(255,255,255,0.32)';
-      ctx.fillRect(bx + 2, by + 2, BREAKOUT.brickW - 4, 2);
+      ctx.fillRect(bx, by, BREAKOUT.brickW, BREAKOUT.brickH - 2);
+      // Brillo superior.
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.fillRect(bx + 2, by + 1, BREAKOUT.brickW - 4, 2);
+      // Brillo lateral.
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.fillRect(bx + 1, by + 3, 2, BREAKOUT.brickH - 6);
       if (brick.points > (BREAKOUT.rowPoints[row] ?? 10)) {
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = ARCADE_PALETTE.white;
         ctx.fillRect(brick.x - 6, brick.y - 2, 12, 4);
+        ctx.fillRect(brick.x - 2, brick.y - 6, 4, 2);
       }
     }
 
@@ -368,7 +384,7 @@ export const breakoutGame = defineGame<BreakoutState>({
     ctx.save();
     ctx.setLineDash([10, 10]);
     ctx.lineWidth = state.lives <= 1 ? 2 : 1;
-    ctx.strokeStyle = state.lives <= 1 ? '#ff3b6b' : state.ball.vy > 0 ? '#fb923c' : '#334155';
+    ctx.strokeStyle = state.lives <= 1 ? ARCADE_PALETTE.rose : state.ball.vy > 0 ? ARCADE_PALETTE.points : ARCADE_PALETTE.line;
     ctx.beginPath();
     ctx.moveTo(0, riskY);
     ctx.lineTo(width, riskY);
@@ -387,30 +403,36 @@ export const breakoutGame = defineGame<BreakoutState>({
     }
 
     const halfW = BREAKOUT.paddleHalfW;
-    ctx.fillStyle = '#5ef2ff';
+    ctx.shadowColor = ARCADE_PALETTE.cyan;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillRect(state.paddleX - halfW, BREAKOUT.paddleY - BREAKOUT.paddleThickness / 2, halfW * 2, BREAKOUT.paddleThickness);
-    ctx.fillStyle = '#e0f2fe';
-    ctx.fillRect(state.paddleX - halfW + 3, BREAKOUT.paddleY - BREAKOUT.paddleThickness / 2 + 2, halfW * 2 - 6, 2);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillRect(state.paddleX - halfW + 3, BREAKOUT.paddleY - BREAKOUT.paddleThickness / 2 + 1, halfW * 2 - 6, 2);
 
-    ctx.fillStyle = '#f8fafc';
+    ctx.shadowColor = ARCADE_PALETTE.points;
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.beginPath();
     ctx.arc(state.ball.x, state.ball.y, BREAKOUT.ballRadius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#22d3ee';
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = ARCADE_PALETTE.ink;
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.font = 'bold 18px monospace';
-    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 18px "Press Start 2P", monospace';
+    ctx.fillStyle = ARCADE_PALETTE.ink;
     ctx.fillText(`PTS ${state.score}`, 12, 24);
     ctx.textAlign = 'right';
     ctx.fillText(`LV ${state.level}`, width - 12, 24);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#facc15';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.fillText(`PERFECT ${state.perfectBoards}`, width / 2, 24);
     ctx.textAlign = 'left';
     for (let i = 0; i < BREAKOUT.lives; i++) {
-      ctx.fillStyle = i < state.lives ? '#ff4d6d' : '#1e293b';
+      ctx.fillStyle = i < state.lives ? ARCADE_PALETTE.rose : ARCADE_PALETTE.line;
       ctx.fillRect(12 + i * 14, 32, 10, 6);
     }
   },

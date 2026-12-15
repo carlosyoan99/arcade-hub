@@ -4,6 +4,7 @@ import { defineGame } from '../../game/contract.js';
 import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const TETRIS = {
   cols: 10,
   rows: 20,
@@ -473,9 +474,9 @@ export const tetrisGame = defineGame<TetrisState>({
     const neon = state.skin === 'neon';
     const dawn = state.theme === 'dawn';
     const colors = neon
-      ? ['#64748b', '#00f5ff', '#ffe600', '#ff4fd8', '#39ff88', '#ff3b6b', '#5b8cff', '#ff9f1c']
+      ? [ARCADE_PALETTE.muted, '#00f5ff', '#ffe600', '#ff4fd8', '#39ff88', ARCADE_PALETTE.rose, '#5b8cff', '#ff9f1c']
       : [
-          '#64748b', '#22d3ee', '#facc15', '#c084fc', '#4ade80', '#fb7185', '#60a5fa', '#fb923c',
+          ARCADE_PALETTE.muted, ARCADE_PALETTE.cyan, ARCADE_PALETTE.points, ARCADE_PALETTE.fuchsia, ARCADE_PALETTE.primary, ARCADE_PALETTE.rose, '#60a5fa', ARCADE_PALETTE.points,
         ];
     ctx.clearRect(0, 0, width, boardH);
     ctx.fillStyle = dawn ? '#2a1226' : '#060918';
@@ -507,8 +508,11 @@ export const tetrisGame = defineGame<TetrisState>({
         ctx.lineWidth = 2;
         ctx.strokeRect(x + 2, y + 2, cell - 4, cell - 4);
       } else {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 8;
         ctx.fillStyle = color;
         ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+        ctx.shadowBlur = 0;
         ctx.fillStyle = 'rgba(255,255,255,0.3)';
         ctx.fillRect(x + 2, y + 2, cell - 4, 3);
       }
@@ -537,8 +541,8 @@ export const tetrisGame = defineGame<TetrisState>({
       }
       ctx.restore();
     };
-    ctx.font = 'bold 14px monospace';
-    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 14px "Press Start 2P", monospace';
+    ctx.fillStyle = ARCADE_PALETTE.muted;
     ctx.textAlign = 'center';
     ctx.fillText('HOLD', panelW / 2, 22);
     mini(state.hold, panelW / 2 - 20, 34, 10, !state.canHold);
@@ -547,8 +551,8 @@ export const tetrisGame = defineGame<TetrisState>({
       mini(state.next[i] ?? null, width - panelW / 2 - 16, 40 + i * 34, 8, i > 0);
     }
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = 'bold 13px monospace';
+    ctx.fillStyle = ARCADE_PALETTE.ink;
+    ctx.font = 'bold 13px "Press Start 2P", monospace';
     ctx.fillText(`PTS ${state.score}`, 8, boardH - 72);
     ctx.fillText(`LIN ${state.lines}`, 8, boardH - 52);
     ctx.fillText(`LV ${state.level}`, 8, boardH - 32);

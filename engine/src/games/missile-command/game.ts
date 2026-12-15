@@ -1,6 +1,7 @@
 import type { StepContext } from '../../core/simulation.js';
 import { clamp, dist2 } from '../../core/math.js';
 import { defineGame } from '../../game/contract.js';
+import { ARCADE_PALETTE } from '../../core/palette.js';
 import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 import type { CollisionService } from '../../sim/collision.js';
@@ -424,25 +425,25 @@ export const missileCommandGame = defineGame<MissileCommandState>({
     const { width, height, groundY } = MISSILE_COMMAND;
     ctx.save();
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = '#0b1220';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, groundY, width, height - groundY);
-    ctx.strokeStyle = '#5ef2ff';
+    ctx.strokeStyle = ARCADE_PALETTE.cyan;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, groundY);
     ctx.lineTo(width, groundY);
     ctx.stroke();
 
-    ctx.fillStyle = '#16233a';
+    ctx.fillStyle = ARCADE_PALETTE.line;
     for (let i = 0; i < 40; i++) {
       ctx.fillRect((i * 181) % width, (i * 53) % (groundY - 120), 2, 2);
     }
 
     for (const city of state.cities) {
       if (city.alive) {
-        ctx.fillStyle = '#5ef2ff';
+        ctx.fillStyle = ARCADE_PALETTE.cyan;
         ctx.beginPath();
         ctx.moveTo(city.x - MISSILE_COMMAND.cityRadius, groundY);
         ctx.lineTo(city.x - 6, groundY - 12);
@@ -451,7 +452,7 @@ export const missileCommandGame = defineGame<MissileCommandState>({
         ctx.closePath();
         ctx.fill();
       } else {
-        ctx.strokeStyle = '#ff3fa4';
+        ctx.strokeStyle = ARCADE_PALETTE.rose;
         ctx.beginPath();
         ctx.moveTo(city.x - 6, groundY - 12);
         ctx.lineTo(city.x + 6, groundY);
@@ -460,29 +461,32 @@ export const missileCommandGame = defineGame<MissileCommandState>({
         ctx.stroke();
       }
     }
-    ctx.font = '11px monospace';
+    ctx.font = '11px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
     for (const base of state.bases) {
-      ctx.fillStyle = '#ffd166';
+      ctx.shadowColor = ARCADE_PALETTE.points;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.beginPath();
       ctx.moveTo(base.x - 12, groundY);
       ctx.lineTo(base.x, groundY - 14);
       ctx.lineTo(base.x + 12, groundY);
       ctx.closePath();
       ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.fillText(String(base.ammo), base.x, groundY + 16);
     }
 
     ctx.lineWidth = 2;
     for (const missile of state.incoming) {
-      ctx.strokeStyle = '#ff3fa4';
+      ctx.strokeStyle = ARCADE_PALETTE.rose;
       ctx.beginPath();
       ctx.moveTo(missile.x - missile.vx * 0.08, missile.y - missile.vy * 0.08);
       ctx.lineTo(missile.x, missile.y);
       ctx.stroke();
     }
     for (const abm of state.abms) {
-      ctx.strokeStyle = '#ffd166';
+      ctx.strokeStyle = ARCADE_PALETTE.points;
       ctx.beginPath();
       ctx.moveTo(abm.x - abm.vx * 0.06, abm.y - abm.vy * 0.06);
       ctx.lineTo(abm.x, abm.y);
@@ -491,7 +495,7 @@ export const missileCommandGame = defineGame<MissileCommandState>({
     // Explosiones radiales: destello breve calculado desde el temporizador del estado.
     for (const blast of state.blasts) {
       const progress = 1 - blast.timer / MISSILE_COMMAND.blastDuration;
-      ctx.strokeStyle = '#ffb347';
+      ctx.strokeStyle = ARCADE_PALETTE.points;
       ctx.globalAlpha = Math.max(0, blast.timer / MISSILE_COMMAND.blastDuration);
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -507,7 +511,7 @@ export const missileCommandGame = defineGame<MissileCommandState>({
     }
 
     if (!state.over) {
-      ctx.strokeStyle = '#5ef2ff';
+      ctx.strokeStyle = ARCADE_PALETTE.cyan;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(state.cursor.x - 12, state.cursor.y);
@@ -517,17 +521,17 @@ export const missileCommandGame = defineGame<MissileCommandState>({
       ctx.stroke();
     }
 
-    ctx.font = '16px monospace';
+    ctx.font = '16px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#5ef2ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`PTS ${state.score}`, 12, 24);
     ctx.fillText(`MUNICIÓN ${state.ammo}`, 12, 44);
     ctx.textAlign = 'right';
     ctx.fillText(`OLEADA ${state.wave}`, width - 12, 24);
     if (state.paused || state.over) {
       ctx.textAlign = 'center';
-      ctx.font = 'bold 32px monospace';
-      ctx.fillStyle = '#ff3fa4';
+      ctx.font = 'bold 32px "Press Start 2P", monospace';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillText(state.over ? 'FIN' : 'PAUSA', width / 2, height / 2);
     }
     ctx.restore();

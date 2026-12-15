@@ -6,6 +6,7 @@ import { singlePlayerRules } from '../../game/rules.js';
 import type { CollisionService } from '../../sim/collision.js';
 
 /** Tempest — tubo de 16 caras, disparo hacia el centro y salto de esquiva. */
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const TEMPEST = {
   sides: 16,
   bulletSpeed: 1.05,
@@ -43,6 +44,10 @@ export interface TempestState {
   lives: number;
   wave: number;
   level: number;
+  /** Oleadas superadas sin perder una vida: objetivo de ronda. */
+  flawlessWaves: number;
+  /** Vidas al empezar la oleada actual. */
+  livesAtWaveStart: number;
   over: boolean;
   paused: boolean;
   ticks: number;
@@ -59,7 +64,15 @@ function wrapAngle(angle: number): number {
 }
 
 function spawnWave(state: TempestState, ctx: StepContext): void {
+  if (state.wave > 0 && state.lives === state.livesAtWaveStart) {
+    const bonus = 100 + state.wave * 40;
+    state.flawlessWaves++;
+    state.score += bonus;
+    state.progress += bonus;
+    ctx.emit('flawlessWave', { wave: state.wave, bonus });
+  }
   state.wave++;
+  state.livesAtWaveStart = state.lives;
   state.level = Math.floor(state.wave / 3) + 1;
   const progress = ctx.progression.state;
   const pattern = ctx.progression.nextPattern() ?? 'flipper';
@@ -71,8 +84,13 @@ function spawnWave(state: TempestState, ctx: StepContext): void {
     state.enemies.push({
       angle: ctx.rng.int(TEMPEST.sides),
       depth: ctx.rng.range(0, 0.25),
-      type: pattern === 'tank' && i % 3 === 0 ? 'fuseball' : type,
-      speed: TEMPEST.enemySpeedBase + state.level * 5,
+      type:
+        pattern === 'tank' && i % 3 === 0
+          ? 'fuseball'
+          : pattern === 'gate' && i % 2 === 0
+            ? 'pulsar'
+            : type,
+      speed: TEMPEST.enemySpeedBase + state.level * 5 + (pattern === 'spiral' ? state.level * 2 : 0),
     });
   }
   state.spawnTimer = 0;
@@ -85,6 +103,8 @@ function reset(state: TempestState, ctx: StepContext): void {
   state.lives = TEMPEST.startLives;
   state.wave = 0;
   state.level = 1;
+  state.flawlessWaves = 0;
+  state.livesAtWaveStart = TEMPEST.startLives;
   state.over = false;
   state.paused = false;
   state.ticks = 0;
@@ -114,7 +134,7 @@ export const tempestGame = defineGame<TempestState>({
     ],
     pointsPerLevel: 600,
     dda: { enabled: true, window: 360, maxAdjust: 0.08 },
-    patterns: ['flipper', 'tank', 'scramble'],
+    patterns: ['flipper', 'tank', 'scramble', 'spiral', 'gate'],
     avoidRepeat: 2,
   },
 
@@ -131,6 +151,8 @@ export const tempestGame = defineGame<TempestState>({
       lives: TEMPEST.startLives,
       wave: 0,
       level: 1,
+      flawlessWaves: 0,
+      livesAtWaveStart: TEMPEST.startLives,
       over: false,
       paused: false,
       ticks: 0,
@@ -294,13 +316,13 @@ export const tempestGame = defineGame<TempestState>({
     };
     ctx.save();
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, width, height);
 
     // Tubo: anillos concéntricos y 16 radios desde el centro.
     ctx.lineWidth = 1;
     for (const depth of [0.25, 0.5, 0.75, 1]) {
-      ctx.strokeStyle = depth === 1 ? '#5ef2ff' : '#16233a';
+      ctx.strokeStyle = depth === 1 ? ARCADE_PALETTE.cyan : ARCADE_PALETTE.line;
       ctx.beginPath();
       for (let side = 0; side <= TEMPEST.sides; side++) {
         const point = project(side % TEMPEST.sides, depth);
@@ -321,22 +343,22 @@ export const tempestGame = defineGame<TempestState>({
 
     for (const bullet of state.bullets) {
       const point = project(bullet.angle, bullet.depth);
-      ctx.fillStyle = '#ffd166';
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.fillRect(point.x - 3, point.y - 3, 6, 6);
     }
     ctx.lineWidth = 2;
     for (const enemy of state.enemies) {
       const point = project(enemy.angle, enemy.depth);
       if (enemy.type === 'fuseball') {
-        ctx.fillStyle = '#ff3fa4';
+        ctx.fillStyle = ARCADE_PALETTE.rose;
         ctx.beginPath();
         ctx.arc(point.x, point.y, 7, 0, Math.PI * 2);
         ctx.fill();
       } else if (enemy.type === 'pulsar') {
-        ctx.fillStyle = '#ffb347';
+        ctx.fillStyle = ARCADE_PALETTE.points;
         ctx.fillRect(point.x - 6, point.y - 6, 12, 12);
       } else {
-        ctx.strokeStyle = '#5ef2ff';
+        ctx.strokeStyle = ARCADE_PALETTE.cyan;
         ctx.beginPath();
         ctx.moveTo(point.x, point.y - 7);
         ctx.lineTo(point.x + 7, point.y + 5);
@@ -347,26 +369,28 @@ export const tempestGame = defineGame<TempestState>({
     }
 
     const playerPoint = project(state.playerAngle, 1);
-    ctx.strokeStyle = '#5ef2ff';
+    ctx.shadowColor = ARCADE_PALETTE.cyan;
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = ARCADE_PALETTE.cyan;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(playerPoint.x, playerPoint.y, 13, 0, Math.PI * 2);
     ctx.stroke();
     // Salto de esquiva y fin de partida: destellos breves desde el estado.
     if (state.jumping) {
-      ctx.strokeStyle = '#ffd166';
+      ctx.strokeStyle = ARCADE_PALETTE.points;
       ctx.globalAlpha = 0.5 + 0.4 * Math.sin(state.jumpTimer * 14);
       ctx.beginPath();
       ctx.arc(playerPoint.x, playerPoint.y, 20, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    ctx.fillStyle = state.jumping ? '#ffd166' : '#ff3fa4';
+    ctx.fillStyle = state.jumping ? ARCADE_PALETTE.points : ARCADE_PALETTE.rose;
     ctx.beginPath();
     ctx.arc(playerPoint.x, playerPoint.y, 7, 0, Math.PI * 2);
     ctx.fill();
     if (state.over) {
-      ctx.fillStyle = '#ff3fa4';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.globalAlpha = 0.2 + 0.2 * Math.sin(state.ticks * 0.25);
       ctx.beginPath();
       ctx.arc(cx, cy, 60, 0, Math.PI * 2);
@@ -374,17 +398,19 @@ export const tempestGame = defineGame<TempestState>({
       ctx.globalAlpha = 1;
     }
 
-    ctx.font = '16px monospace';
+    ctx.font = '16px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#5ef2ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`PTS ${state.score}`, 12, 22);
     ctx.fillText(`OLEADA ${state.wave}`, 12, 42);
+    ctx.fillStyle = ARCADE_PALETTE.points;
+    ctx.fillText(`PERFECT ${state.flawlessWaves}`, 12, 62);
     ctx.textAlign = 'right';
     ctx.fillText(`NIVEL ${state.level}`, width - 12, 22);
     if (state.paused || state.over) {
       ctx.textAlign = 'center';
-      ctx.font = 'bold 32px monospace';
-      ctx.fillStyle = '#ff3fa4';
+      ctx.font = 'bold 32px "Press Start 2P", monospace';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillText(state.over ? 'FIN' : 'PAUSA', cx, cy);
     }
     ctx.restore();

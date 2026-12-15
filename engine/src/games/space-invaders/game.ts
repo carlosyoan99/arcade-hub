@@ -1,5 +1,6 @@
 import type { StepContext } from '../../core/simulation.js';
 import { clamp, dist2 } from '../../core/math.js';
+import { ARCADE_PALETTE } from '../../core/palette.js';
 import { defineGame } from '../../game/contract.js';
 import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
@@ -31,6 +32,56 @@ export const SPACE_INVADERS = {
   mysteryPoints: [50, 100, 150, 300],
   rowPoints: [30, 20, 20, 10, 10],
 } as const;
+
+// Sprites pixel-art (matrices de '0'/'1') del juego de referencia.
+const SPRITES = {
+  squid: [
+    ['00011000','00111100','01111110','11011011','11111111','00100100','01011010','10100101'],
+    ['00011000','00111100','01111110','11011011','11111111','01011010','10000001','01000010'],
+  ],
+  crab: [
+    ['00100000100','00010001000','00111111100','01101110110','11111111111','10111111101','10100000101','00011011000'],
+    ['00100000100','10010001001','10111111101','11101110111','11111111111','01111111110','00100000100','01000000010'],
+  ],
+  octopus: [
+    ['000011110000','011111111110','111111111111','111001100111','111111111111','000110011000','001101101100','110000000011'],
+    ['000011110000','011111111110','111111111111','111001100111','111111111111','001110011100','011001100110','001100001100'],
+  ],
+  player: [
+    '00000100000','00001110000','00001110000','01111111110','11111111111','11111111111','11111111111',
+  ],
+  ufo: [
+    '0000011111100000','0001111111111000','0011111111111100','0110110110110110','1111111111111111','0011100110011100','0001000000001000',
+  ],
+};
+
+function drawPixelSprite(
+  ctx: CanvasRenderingContext2D,
+  matrix: string | string[],
+  centerX: number,
+  centerY: number,
+  pixelSize: number,
+  color: string,
+): void {
+  const rows = Array.isArray(matrix) ? matrix : [matrix];
+  const cols = rows[0]!.length;
+  const startX = centerX - (cols * pixelSize) / 2;
+  const startY = centerY - (rows.length * pixelSize) / 2;
+  ctx.fillStyle = color;
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r]!;
+    for (let c = 0; c < row.length; c++) {
+      if (row[c] === '1') {
+        ctx.fillRect(
+          Math.floor(startX + c * pixelSize),
+          Math.floor(startY + r * pixelSize),
+          Math.ceil(pixelSize),
+          Math.ceil(pixelSize),
+        );
+      }
+    }
+  }
+}
 
 interface Invader {
   x: number;
@@ -487,78 +538,74 @@ export const spaceInvadersGame = defineGame<SpaceInvadersState>({
     if (!ctx || typeof ctx.clearRect !== 'function') return;
     ctx.save();
     ctx.clearRect(0, 0, SPACE_INVADERS.width, SPACE_INVADERS.height);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, SPACE_INVADERS.width, SPACE_INVADERS.height);
 
-    ctx.fillStyle = '#16233a';
+    ctx.fillStyle = ARCADE_PALETTE.line;
     for (let i = 0; i < 48; i++) {
       ctx.fillRect((i * 163) % SPACE_INVADERS.width, (i * 71) % SPACE_INVADERS.height, 2, 2);
     }
 
+    const animFrame = Math.floor(state.ticks / 20) % 2;
     for (const invader of state.invaders) {
       if (!invader.alive) continue;
-      ctx.fillStyle =
-        invader.row === 0 ? '#ffd166' : invader.row === 1 ? '#ff3fa4' : '#5ef2ff';
-      ctx.fillRect(
-        invader.x - SPACE_INVADERS.invaderW / 2 + 3,
-        invader.y - 6,
-        SPACE_INVADERS.invaderW - 6,
-        12,
-      );
-      ctx.fillRect(invader.x - SPACE_INVADERS.invaderW / 2, invader.y - 2, 4, 4);
-      ctx.fillRect(invader.x + SPACE_INVADERS.invaderW / 2 - 4, invader.y - 2, 4, 4);
-      ctx.fillRect(invader.x - 7, invader.y + 6, 5, 4);
-      ctx.fillRect(invader.x + 2, invader.y + 6, 5, 4);
+      let matrix: string[];
+      let color: string;
+      let px = 2.4;
+      if (invader.row === 0) {
+        matrix = (SPRITES.squid[animFrame] ?? SPRITES.squid[0]) as string[];
+        color = ARCADE_PALETTE.fuchsia;
+        px = 2.8;
+      } else if (invader.row < 3) {
+        matrix = (SPRITES.crab[animFrame] ?? SPRITES.crab[0]) as string[];
+        color = ARCADE_PALETTE.sky;
+        px = 2.4;
+      } else {
+        matrix = (SPRITES.octopus[animFrame] ?? SPRITES.octopus[0]) as string[];
+        color = ARCADE_PALETTE.primary;
+        px = 2.4;
+      }
+      drawPixelSprite(ctx, matrix, invader.x, invader.y, px, color);
     }
 
-    ctx.fillStyle = '#38f5a3';
+    ctx.fillStyle = ARCADE_PALETTE.primary;
     for (const shield of state.shields) {
       for (const block of shield.blocks) ctx.fillRect(block.x, block.y, block.w, block.h);
     }
 
     if (state.bullet) {
-      ctx.fillStyle = '#ffd166';
+      ctx.shadowColor = ARCADE_PALETTE.points;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.fillRect(state.bullet.x - 2, state.bullet.y - 9, 4, 18);
+      ctx.shadowBlur = 0;
     }
-    ctx.fillStyle = '#ff3fa4';
+    ctx.fillStyle = ARCADE_PALETTE.rose;
     for (const bullet of state.enemyBullets) ctx.fillRect(bullet.x - 2, bullet.y - 7, 4, 14);
     if (state.mystery) {
-      ctx.fillStyle = '#ffd166';
-      ctx.beginPath();
-      ctx.ellipse(state.mystery.x, 40, 22, 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(state.mystery.x - 10, 36, 20, 6);
+      drawPixelSprite(ctx, SPRITES.ufo, state.mystery.x, 34, 2.5, ARCADE_PALETTE.rose);
     }
 
     // Destello breve de invulnerabilidad de la nave.
     const blink = state.invuln > 0 ? 0.4 + 0.45 * Math.sin(state.invuln * 13) : 1;
     ctx.save();
     ctx.globalAlpha = blink;
-    ctx.translate(state.shipX, SPACE_INVADERS.shipY);
-    ctx.strokeStyle = '#5ef2ff';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, -14);
-    ctx.lineTo(13, 10);
-    ctx.lineTo(0, 4);
-    ctx.lineTo(-13, 10);
-    ctx.closePath();
-    ctx.stroke();
+    drawPixelSprite(ctx, SPRITES.player, state.shipX, SPACE_INVADERS.shipY, 3.2, ARCADE_PALETTE.primary);
     ctx.restore();
 
-    ctx.font = '16px monospace';
+    ctx.font = '16px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#5ef2ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`PTS ${state.score}`, 12, 22);
     ctx.fillText(`VIDAS ${state.lives}`, 12, 42);
     ctx.textAlign = 'right';
     ctx.fillText(`OLEADA ${state.wave}`, SPACE_INVADERS.width - 12, 22);
-    ctx.fillStyle = '#facc15';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.fillText(`PERFECT ${state.flawlessWaves}`, SPACE_INVADERS.width - 12, 42);
     if (state.paused || state.over) {
       ctx.textAlign = 'center';
-      ctx.font = 'bold 32px monospace';
-      ctx.fillStyle = '#ff3fa4';
+      ctx.font = 'bold 32px "Press Start 2P", monospace';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillText(state.over ? 'FIN' : 'PAUSA', SPACE_INVADERS.width / 2, SPACE_INVADERS.height / 2);
     }
     ctx.restore();

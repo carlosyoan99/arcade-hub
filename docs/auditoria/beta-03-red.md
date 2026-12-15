@@ -1,4 +1,4 @@
-# Auditoría de red — v0.3.0-beta.0 (pre-RC)
+# Auditoría de red — v0.3.1-beta.0 (pre-RC)
 
 > 28-nov-2026 · Auditoría **solo de lectura**. Alcance: `server/**`, `protocol/**`,
 > `engine/src/net/**`, `e2e/net.spec.js`, `docs/DDT-F5-online.md` y CSP del HUB.

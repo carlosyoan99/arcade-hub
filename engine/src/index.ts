@@ -20,6 +20,7 @@ export { createRNG, type RNG } from './core/rng.js';
 export { createScheduler, type Scheduler, type SchedulerSnapshot } from './core/scheduler.js';
 export { createSimulation, type Simulation, type SimulationOptions, type SimulationSnapshot, type StepContext } from './core/simulation.js';
 export { createStateOps, type StateOps } from './core/state.js';
+export { ARCADE_PALETTE, type ArcadeColor } from './core/palette.js';
 export { createLoop, type EngineLoop, type LoopOptions } from './core/loop.js';
 export type {
   GameEvent,

@@ -4,6 +4,7 @@ import { clamp, dist2, normalize2 } from '../../core/math.js';
 import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const SWARM = {
   world: 5000,
   foodCount: 600,
@@ -629,7 +630,7 @@ export const cellSwarmGame = defineGame<SwarmState>({
 
     ctx.save();
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, W, H);
     ctx.translate(W / 2 - camX * scale, H / 2 - camY * scale);
     ctx.scale(scale, scale);
@@ -650,25 +651,28 @@ export const cellSwarmGame = defineGame<SwarmState>({
       ctx.lineTo(endX, y);
     }
     ctx.stroke();
-    ctx.strokeStyle = '#ffc857';
+    ctx.strokeStyle = ARCADE_PALETTE.points;
     ctx.lineWidth = 3 / scale;
     ctx.strokeRect(0, 0, SWARM.world, SWARM.world);
 
-    ctx.fillStyle = '#ffc857';
+    ctx.shadowColor = ARCADE_PALETTE.points;
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = ARCADE_PALETTE.points;
     for (const food of state.foods) {
       if (!visible(food.x, food.y, 10)) continue;
       ctx.beginPath();
       ctx.arc(food.x, food.y, 3.5, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.shadowBlur = 0;
 
     for (const virus of state.viruses) {
       if (!visible(virus.x, virus.y, virus.radius + 20)) continue;
-      ctx.fillStyle = '#ff3fa4';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.beginPath();
       ctx.arc(virus.x, virus.y, virus.radius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#ffb3dd';
+      ctx.strokeStyle = ARCADE_PALETTE.rose;
       ctx.lineWidth = 3 / scale;
       ctx.beginPath();
       for (let i = 0; i < 6; i++) {
@@ -679,7 +683,7 @@ export const cellSwarmGame = defineGame<SwarmState>({
       ctx.stroke();
     }
 
-    ctx.fillStyle = '#ff8a3d';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     for (const chaser of state.chasers) {
       if (!visible(chaser.x, chaser.y, 20)) continue;
       ctx.beginPath();
@@ -695,24 +699,24 @@ export const cellSwarmGame = defineGame<SwarmState>({
       ctx.arc(bot.x, bot.y, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = bot.personality === 'aggressive' || bot.personality === 'hunter'
-        ? '#ff3fa4'
-        : '#b06bff';
+        ? ARCADE_PALETTE.rose
+        : ARCADE_PALETTE.fuchsia;
       ctx.lineWidth = 3 / scale;
       ctx.stroke();
-      ctx.fillStyle = '#f5f8ff';
+      ctx.fillStyle = ARCADE_PALETTE.ink;
       ctx.beginPath();
       ctx.arc(bot.x + r * 0.35, bot.y - r * 0.2, 3.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    ctx.fillStyle = '#5ef2ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     for (const projectile of state.projectiles) {
       if (!visible(projectile.x, projectile.y, 20)) continue;
       ctx.beginPath();
       ctx.arc(projectile.x, projectile.y, radius(projectile.mass) * 0.7, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = '#b6f7ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     for (const blob of state.blobs) {
       if (!visible(blob.x, blob.y, 20)) continue;
       ctx.beginPath();
@@ -723,7 +727,7 @@ export const cellSwarmGame = defineGame<SwarmState>({
     for (const cell of state.cells) {
       if (!visible(cell.x, cell.y, 100)) continue;
       const r = radius(cell.mass);
-      ctx.fillStyle = '#5ef2ff';
+      ctx.fillStyle = ARCADE_PALETTE.cyan;
       ctx.beginPath();
       ctx.arc(cell.x, cell.y, r, 0, Math.PI * 2);
       ctx.fill();
@@ -732,7 +736,7 @@ export const cellSwarmGame = defineGame<SwarmState>({
       ctx.arc(cell.x, cell.y, Math.max(3, r * 0.28), 0, Math.PI * 2);
       ctx.fill();
       if (state.boosting) {
-        ctx.strokeStyle = '#ffc857';
+        ctx.strokeStyle = ARCADE_PALETTE.points;
         ctx.lineWidth = 3 / scale;
         ctx.beginPath();
         ctx.arc(cell.x, cell.y, r + 9, 0, Math.PI * 2);
@@ -754,10 +758,10 @@ export const cellSwarmGame = defineGame<SwarmState>({
     ctx.restore();
     ctx.fillStyle = 'rgba(5,6,15,0.88)';
     ctx.fillRect(0, H - 24, W, 24);
-    ctx.fillStyle = '#5ef2ff';
-    ctx.font = '15px monospace';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
+    ctx.font = '15px "Press Start 2P", monospace';
     ctx.fillText(`SWARM  L${state.level}  x${state.over ? 0 : 1}  ${String(state.score).padStart(6, '0')}`, 10, H - 7);
-    ctx.fillStyle = '#ffc857';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.fillText(`mass ${Math.round(main?.mass ?? 0)}  cells ${state.cells.length}  kills ${state.kills}`, W - 330, H - 7);
   },
 

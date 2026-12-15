@@ -5,6 +5,7 @@ import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 import { COLLISION_SERVICE, type CollisionService, type AABB } from '../../sim/collision.js';
 
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const FROGGER = {
   cols: 13,
   rows: 15,
@@ -473,7 +474,7 @@ export const froggerGame = defineGame<FroggerState>({
     const H = FROGGER.rows * cs;
     ctx.save();
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, W, H);
 
     const laneColors: Record<LaneType, string> = {
@@ -499,9 +500,9 @@ export const froggerGame = defineGame<FroggerState>({
     for (const goal of FROGGER.goalX) {
       const gx = goal * cs - cs * 0.45;
       const filled = state.goals.includes(goal);
-      ctx.fillStyle = filled ? '#ffc857' : '#0a3d26';
+      ctx.fillStyle = filled ? ARCADE_PALETTE.points : '#0a3d26';
       ctx.fillRect(gx, 3, cs * 0.9, cs - 6);
-      ctx.strokeStyle = '#3fd07a';
+      ctx.strokeStyle = ARCADE_PALETTE.primary;
       ctx.lineWidth = 2;
       ctx.strokeRect(gx, 3, cs * 0.9, cs - 6);
     }
@@ -522,12 +523,12 @@ export const froggerGame = defineGame<FroggerState>({
       ctx.fillStyle = obstacle.type === 'log'
         ? '#8a5a3c'
         : obstacle.type === 'croc'
-          ? '#3fd07a'
+          ? ARCADE_PALETTE.primary
           : obstacle.type === 'truck'
-            ? '#ffc857'
+            ? ARCADE_PALETTE.points
             : obstacle.type === 'racecar'
-              ? '#5ef2ff'
-              : '#ff3fa4';
+              ? ARCADE_PALETTE.cyan
+              : ARCADE_PALETTE.rose;
       ctx.fillRect(x, y, obstacle.w, obstacle.h);
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
       ctx.lineWidth = 1;
@@ -536,32 +537,35 @@ export const froggerGame = defineGame<FroggerState>({
 
     for (const item of state.bonusItems) {
       if (item.collected) continue;
-      ctx.fillStyle = item.type === 'snake' ? '#3fd07a' : item.type === 'fly' ? '#b06bff' : '#ff3fa4';
+      ctx.fillStyle = item.type === 'snake' ? ARCADE_PALETTE.primary : item.type === 'fly' ? ARCADE_PALETTE.fuchsia : ARCADE_PALETTE.rose;
       ctx.beginPath();
       ctx.arc(item.x, item.y, 7, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    ctx.fillStyle = '#5ef2ff';
+    ctx.shadowColor = ARCADE_PALETTE.cyan;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.beginPath();
     ctx.arc(state.x, state.y, 12, 0, Math.PI * 2);
     ctx.fill();
+    ctx.shadowBlur = 0;
     ctx.fillStyle = '#0b3b2c';
     ctx.fillRect(state.x - 14, state.y - 16, 7, 10);
     ctx.fillRect(state.x + 7, state.y - 16, 7, 10);
     ctx.fillRect(state.x - 14, state.y + 7, 7, 9);
     ctx.fillRect(state.x + 7, state.y + 7, 7, 9);
-    ctx.fillStyle = '#f5f8ff';
+    ctx.fillStyle = ARCADE_PALETTE.ink;
     ctx.fillRect(state.x - 7, state.y - 7, 5, 5);
     ctx.fillRect(state.x + 2, state.y - 7, 5, 5);
 
     ctx.fillStyle = 'rgba(5,6,15,0.88)';
     ctx.fillRect(0, H - 22, W, 22);
-    ctx.fillStyle = '#5ef2ff';
-    ctx.font = '14px monospace';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
+    ctx.font = '14px "Press Start 2P", monospace';
     ctx.fillText(`FROG  L${state.level}  x${state.lives}  ${String(state.score).padStart(5, '0')}`, 8, H - 7);
     const barW = (W - 150) * Math.max(0, Math.min(1, state.timeLeft / FROGGER.timeLimit));
-    ctx.fillStyle = '#ffc857';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.fillRect(120, H - 17, barW, 9);
     ctx.restore();
   },

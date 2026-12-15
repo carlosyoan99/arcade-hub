@@ -10,6 +10,7 @@ import type { StepContext } from '../../core/simulation.js';
  * salto con gravedad, disparo adelante/triple y arriba, power-ups y niveles
  * por distancia con bonus de tiempo. Colisiones vía CollisionService.
  */
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const MOON_PATROL = {
   width: 480,
   height: 320,
@@ -429,9 +430,9 @@ export const moonPatrolGame = defineGame<MoonPatrolState>({
 
     ctx.save();
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#050814';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#93a8d6';
+    ctx.fillStyle = ARCADE_PALETTE.muted;
     for (let i = 0; i < 46; i++) {
       const sx = (((i * 137 - state.scrollX * 0.25) % (W + 20)) + W + 20) % (W + 20) - 10;
       const sy = (i * 71) % (groundY - 30);
@@ -452,7 +453,7 @@ export const moonPatrolGame = defineGame<MoonPatrolState>({
       ctx.fill();
       ctx.restore();
     }
-    ctx.strokeStyle = '#25f4e6';
+    ctx.strokeStyle = ARCADE_PALETTE.cyan;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, groundY);
@@ -477,7 +478,7 @@ export const moonPatrolGame = defineGame<MoonPatrolState>({
         ctx.lineTo(obstacle.x + obstacle.w, obstacle.y);
         ctx.stroke();
       } else {
-        ctx.fillStyle = '#ff4d6d';
+        ctx.fillStyle = ARCADE_PALETTE.rose;
         ctx.beginPath();
         ctx.moveTo(obstacle.x + obstacle.w / 2, obstacle.y - 8);
         ctx.lineTo(obstacle.x + obstacle.w, obstacle.y + obstacle.h);
@@ -491,7 +492,7 @@ export const moonPatrolGame = defineGame<MoonPatrolState>({
       ctx.save();
       ctx.translate(power.x + 8, power.y + 8);
       ctx.rotate(state.ticks * 0.06);
-      ctx.strokeStyle = power.kind === 'triple' ? '#ffd166' : '#ff5cf0';
+      ctx.strokeStyle = power.kind === 'triple' ? ARCADE_PALETTE.points : ARCADE_PALETTE.fuchsia;
       ctx.lineWidth = 2;
       ctx.strokeRect(-8, -8, 16, 16);
       ctx.restore();
@@ -500,7 +501,7 @@ export const moonPatrolGame = defineGame<MoonPatrolState>({
     for (const enemy of state.enemies) {
       if (enemy.x < -30 || enemy.x > W + 30) continue;
       if (enemy.type === 'ufo') {
-        ctx.fillStyle = '#b56bff';
+        ctx.fillStyle = ARCADE_PALETTE.fuchsia;
         ctx.beginPath();
         ctx.arc(enemy.x + enemy.w / 2, enemy.y + 3, enemy.w / 2, Math.PI, Math.PI * 2);
         ctx.fill();
@@ -509,54 +510,57 @@ export const moonPatrolGame = defineGame<MoonPatrolState>({
         ctx.lineWidth = 1;
         ctx.strokeRect(enemy.x, enemy.y + 3, enemy.w, enemy.h - 3);
       } else {
-        ctx.fillStyle = '#ff8a3d';
+        ctx.fillStyle = ARCADE_PALETTE.points;
         ctx.fillRect(enemy.x, enemy.y, enemy.w, enemy.h);
-        ctx.fillStyle = '#050814';
+        ctx.fillStyle = ARCADE_PALETTE.bg;
         ctx.fillRect(enemy.x + 2, enemy.y + enemy.h, enemy.w / 4, 3);
         ctx.fillRect(enemy.x + enemy.w - 2 - enemy.w / 4, enemy.y + enemy.h, enemy.w / 4, 3);
       }
     }
 
     for (const bullet of state.bullets) {
-      ctx.fillStyle = bullet.enemy ? '#ff3f6e' : '#fff3a0';
+      ctx.fillStyle = bullet.enemy ? ARCADE_PALETTE.rose : ARCADE_PALETTE.points;
       ctx.fillRect(bullet.x, bullet.y, bullet.w, bullet.h);
     }
 
     const py = state.player.y;
-    ctx.fillStyle = '#24e6ff';
+    ctx.shadowColor = ARCADE_PALETTE.cyan;
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillRect(MOON_PATROL.playerX, py, MOON_PATROL.playerW, MOON_PATROL.playerH);
-    ctx.fillStyle = '#050814';
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(MOON_PATROL.playerX + 3, py + MOON_PATROL.playerH, 6, 4);
     ctx.fillRect(MOON_PATROL.playerX + MOON_PATROL.playerW - 9, py + MOON_PATROL.playerH, 6, 4);
-    ctx.strokeStyle = '#ffd166';
+    ctx.strokeStyle = ARCADE_PALETTE.points;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(MOON_PATROL.playerX + MOON_PATROL.playerW - 4, py + 4);
     ctx.lineTo(MOON_PATROL.playerX + MOON_PATROL.playerW + 10, py + 4);
     ctx.stroke();
     if (!state.player.grounded) {
-      ctx.fillStyle = '#ff8a3d';
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.fillRect(MOON_PATROL.playerX + 4, py + MOON_PATROL.playerH + 3, 4, 6);
       ctx.fillRect(MOON_PATROL.playerX + MOON_PATROL.playerW - 8, py + MOON_PATROL.playerH + 3, 4, 6);
     }
 
     ctx.fillStyle = 'rgba(4, 6, 20, 0.8)';
     ctx.fillRect(0, 0, W, 32);
-    ctx.font = '14px ui-monospace, monospace';
+    ctx.font = '14px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#7df9ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`PTS ${state.score}`, 10, 21);
     ctx.textAlign = 'center';
     ctx.fillText(`SECTOR ${state.level + 1} · ${state.kills} BAJAS`, W / 2, 21);
     ctx.textAlign = 'right';
     ctx.fillText(`${Math.floor(state.distance)}m`, W - 10, 21);
-    ctx.fillStyle = '#1b2440';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(10, H - 8, 90, 4);
-    ctx.fillStyle = '#ffd166';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.fillRect(10, H - 8, 90 * clamp(state.tripleTimer / MOON_PATROL.powerupDuration, 0, 1), 4);
-    ctx.fillStyle = '#1b2440';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(W - 100, H - 8, 90, 4);
-    ctx.fillStyle = '#ff5cf0';
+    ctx.fillStyle = ARCADE_PALETTE.fuchsia;
     ctx.fillRect(W - 100, H - 8, 90 * clamp(state.rapidTimer / MOON_PATROL.powerupDuration, 0, 1), 4);
     ctx.restore();
   },

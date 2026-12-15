@@ -5,6 +5,7 @@ import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 import { COLLISION_SERVICE, type CollisionService } from '../../sim/collision.js';
 
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const JOUST = {
   width: 480,
   height: 540,
@@ -544,7 +545,7 @@ export const joustGame = defineGame<JoustState>({
     if (!ctx || typeof ctx.clearRect !== 'function') return;
     const { width, height } = JOUST;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#0b0618';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, width, height);
     ctx.fillStyle = 'rgba(226,232,240,0.35)';
     for (let i = 0; i < 24; i++) {
@@ -552,16 +553,25 @@ export const joustGame = defineGame<JoustState>({
       ctx.fillRect((i * 181) % width, (i * 73) % (height - 120), size, size);
     }
     for (const platform of JOUST.platforms) {
-      ctx.fillStyle = '#3b82f6';
+      ctx.shadowColor = ARCADE_PALETTE.sky;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = ARCADE_PALETTE.sky;
       ctx.fillRect(platform.x, platform.y, platform.w, platform.h);
-      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
       ctx.fillRect(platform.x, platform.y, platform.w, 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fillRect(platform.x, platform.y + platform.h - 2, platform.w, 2);
     }
 
-    const lava = ctx.createLinearGradient(0, state.lavaY, 0, height);
-    lava.addColorStop(0, '#fb923c');
-    lava.addColorStop(1, '#b91c1c');
-    ctx.fillStyle = lava;
+    const lava = typeof ctx.createLinearGradient === 'function' ? ctx.createLinearGradient(0, state.lavaY, 0, height) : null;
+    if (lava && typeof lava.addColorStop === 'function') {
+      lava.addColorStop(0, ARCADE_PALETTE.points);
+      lava.addColorStop(1, '#b91c1c');
+      ctx.fillStyle = lava as unknown as string;
+    } else {
+      ctx.fillStyle = ARCADE_PALETTE.rose;
+    }
     ctx.fillRect(0, state.lavaY, width, height - state.lavaY);
     ctx.fillStyle = 'rgba(255,237,213,0.7)';
     for (let x = 0; x < width; x += 24) {
@@ -569,11 +579,11 @@ export const joustGame = defineGame<JoustState>({
     }
 
     const riderColors: Record<JoustEnemyType, string> = {
-      bounder: '#f97316',
-      hunter: '#22d3ee',
-      vulture: '#a3e635',
-      'shadow-lord': '#c084fc',
-      pterodactyl: '#fb7185',
+      bounder: ARCADE_PALETTE.points,
+      hunter: ARCADE_PALETTE.cyan,
+      vulture: ARCADE_PALETTE.primary,
+      'shadow-lord': ARCADE_PALETTE.fuchsia,
+      pterodactyl: ARCADE_PALETTE.rose,
     };
     const rider = (x: number, y: number, color: string, facing: number): void => {
       ctx.fillStyle = color;
@@ -593,7 +603,7 @@ export const joustGame = defineGame<JoustState>({
       ctx.lineTo(x + JOUST.playerW - 2, y + 20);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#f8fafc';
+      ctx.strokeStyle = ARCADE_PALETTE.ink;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(x + JOUST.playerW / 2, y + JOUST.playerH / 2);
@@ -604,7 +614,7 @@ export const joustGame = defineGame<JoustState>({
       rider(enemy.x, enemy.y, riderColors[enemy.type], enemy.vx >= 0 ? 1 : -1);
     }
     if (state.player.invincible <= 0 || Math.floor(state.ticks / 4) % 2 === 0) {
-      rider(state.player.x, state.player.y, '#5ef2ff', state.player.facing);
+      rider(state.player.x, state.player.y, ARCADE_PALETTE.cyan, state.player.facing);
     }
 
     // Huevos: closer al hatch = contorno más caliente y pulso más visible.
@@ -612,11 +622,11 @@ export const joustGame = defineGame<JoustState>({
       const progress = 1 - Math.max(0, egg.timer) / JOUST.eggHatchSeconds;
       ctx.save();
       ctx.globalAlpha = 0.75 + 0.25 * Math.sin(state.ticks * 0.2 + egg.x);
-      ctx.fillStyle = '#fef3c7';
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.beginPath();
       ctx.ellipse(egg.x, egg.y, 9, 12, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = progress > 0.7 ? '#f97316' : '#d6d3d1';
+      ctx.strokeStyle = progress > 0.7 ? ARCADE_PALETTE.points : '#d6d3d1';
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.restore();
@@ -624,8 +634,8 @@ export const joustGame = defineGame<JoustState>({
 
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(0, 0, width, 28);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = 'bold 14px monospace';
+    ctx.fillStyle = ARCADE_PALETTE.ink;
+    ctx.font = 'bold 14px "Press Start 2P", monospace';
     ctx.fillText(`PTS ${state.score}`, 8, 19);
     ctx.textAlign = 'right';
     ctx.fillText(`OLA ${state.wave}  VID ${state.lives}`, width - 8, 19);

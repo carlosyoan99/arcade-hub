@@ -1,33 +1,4 @@
-/**
- * GTA 2D — Costa Neón: adaptación del prototipo `gta2d` (JS + Canvas) al motor.
- *
- * Conserva del original la ciudad procedural de tres distritos, la conducción
- * arcade con derrape y superficies, el tráfico por carriles y la cámara dinámica.
- * Añade peatones con huida y streaming de población (peatones y tráfico) por
- * distancia al jugador. Se integra con el motor: acciones nombradas, azar
- * `ctx.rng`, timers `ctx.schedule`, colisiones, progresión declarativa, eventos
- * de juice y hash determinista.
- *
- * Los atropellos tienen consecuencias: el peatón cae, la entrega pierde tiempo
- * y puntos, y sube el nivel de búsqueda (estrellas) que decae con el tiempo.
- * Fuera de esta vertical quedan a propósito las armas y la persecución policial.
- */
-
-import type { StepContext } from '../../core/simulation.js';
-import { clamp } from '../../core/math.js';
-import type { RNG } from '../../core/rng.js';
-import { defineGame } from '../../game/contract.js';
-import { handleLifecycle } from '../../game/lifecycle.js';
-import { singlePlayerRules } from '../../game/rules.js';
-import {
-  cityLines,
-  getCityMap,
-  resolveCircleTiles,
-  TILE,
-  tileColor,
-  type CityMap,
-} from './city.js';
-
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const GTA2D = {
   width: 720,
   height: 480,
@@ -111,9 +82,9 @@ export const GTA2D = {
     policeSpawnTries: 24,
     policeCatchRadius: 30,
   },
-  pedColors: ['#f4a261', '#e9c46a', '#90be6d', '#b5838d', '#8ecae6', '#ffb4a2'],
+  pedColors: [ARCADE_PALETTE.points, '#e9c46a', '#90be6d', '#b5838d', '#8ecae6', '#ffb4a2'],
   camera: { onFoot: 1.55, fast: 0.95, smoothing: 8, zoomSmoothing: 2.5, lookAhead: 0.3 },
-  colors: ['#e8c13a', '#4fc3f7', '#ef5350', '#ab47bc', '#66bb6a', '#eceff1', '#90a4ae', '#ff8a65'],
+  colors: [ARCADE_PALETTE.points, ARCADE_PALETTE.sky, '#ef5350', '#ab47bc', '#66bb6a', '#eceff1', '#90a4ae', ARCADE_PALETTE.points],
 } as const;
 
 export type CarType = 'sedan' | 'coupe' | 'van' | 'truck';
@@ -293,7 +264,7 @@ function pickCarType(rng: RNG): CarType {
 }
 
 function pickColor(rng: RNG): string {
-  return GTA2D.colors[rng.int(GTA2D.colors.length)] ?? '#e8c13a';
+  return GTA2D.colors[rng.int(GTA2D.colors.length)] ?? ARCADE_PALETTE.points;
 }
 
 /**
@@ -569,7 +540,7 @@ function spawnParked(state: GtaState, map: CityMap): void {
       (lines.rowY(3) + 1.5) * TILE,
       0,
       'sedan',
-      '#e8c13a',
+      ARCADE_PALETTE.points,
       'parked',
     ),
     makeCar(
@@ -577,7 +548,7 @@ function spawnParked(state: GtaState, map: CityMap): void {
       (lines.rowY(3) + 7) * TILE,
       Math.PI / 2,
       'coupe',
-      '#4fc3f7',
+      ARCADE_PALETTE.sky,
       'parked',
     ),
   ];
@@ -722,7 +693,7 @@ function spawnPed(state: GtaState, map: CityMap, ctx: StepContext): boolean {
     wanderT: ctx.rng.range(1.2, 4.2),
     alert: 0,
     downT: 0,
-    color: GTA2D.pedColors[ctx.rng.int(GTA2D.pedColors.length)] ?? '#f4a261',
+    color: GTA2D.pedColors[ctx.rng.int(GTA2D.pedColors.length)] ?? ARCADE_PALETTE.points,
   });
   return true;
 }
@@ -1261,7 +1232,7 @@ export const gta2dGame = defineGame<GtaState>({
 
     // Destino: aro pulsante; el radio visible es el real de captura.
     const pulse = 1 + Math.sin(state.ticks * 0.12) * 0.08;
-    ctx.strokeStyle = '#7df9ff';
+    ctx.strokeStyle = ARCADE_PALETTE.cyan;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(state.target.x, state.target.y, GTA2D.checkpointRadius * pulse, 0, Math.PI * 2);
@@ -1280,13 +1251,16 @@ export const gta2dGame = defineGame<GtaState>({
       ctx.save();
       ctx.translate(camera.x + offX * edge * 0.82, camera.y + offY * edge * 0.82);
       ctx.rotate(Math.atan2(offY, offX));
-      ctx.fillStyle = '#7df9ff';
+      ctx.shadowColor = ARCADE_PALETTE.cyan;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = ARCADE_PALETTE.cyan;
       ctx.beginPath();
       ctx.moveTo(14, 0);
       ctx.lineTo(-8, -8);
       ctx.lineTo(-8, 8);
       ctx.closePath();
       ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.restore();
     }
 
@@ -1333,9 +1307,9 @@ export const gta2dGame = defineGame<GtaState>({
       ctx.fillStyle = car.color;
       ctx.fillRect(-L / 2, -WIDTH / 2, L, WIDTH);
       if (car.driver === 'police') {
-        ctx.fillStyle = '#2d7dff';
+        ctx.fillStyle = ARCADE_PALETTE.sky;
         ctx.fillRect(-L * 0.18, -WIDTH / 2, L * 0.36, 3);
-        ctx.fillStyle = state.ticks % 24 < 12 ? '#ff2d55' : '#2d7dff';
+        ctx.fillStyle = state.ticks % 24 < 12 ? ARCADE_PALETTE.rose : ARCADE_PALETTE.sky;
         ctx.fillRect(-3, -WIDTH / 2 + 1, 6, 3);
       }
       ctx.fillStyle = '#1b2a3a';
@@ -1375,76 +1349,30 @@ export const gta2dGame = defineGame<GtaState>({
     );
     ctx.fillStyle = 'rgba(4, 6, 20, 0.72)';
     ctx.fillRect(0, 0, W, 34);
-    ctx.font = '14px ui-monospace, monospace';
+    ctx.font = '14px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#7df9ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`PTS ${state.score}`, 10, 22);
     if (state.wanted > 0) {
-      ctx.fillStyle = '#ff4d6d';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillText('★'.repeat(state.wanted), 112, 22);
-      ctx.fillStyle = '#e2e8f0';
+      ctx.fillStyle = ARCADE_PALETTE.ink;
       ctx.fillText(`POLICÍA ${policeCount(state)}`, 156, 22);
     }
     if (state.busted) {
-      ctx.fillStyle = '#ff2d55';
-      ctx.font = 'bold 24px ui-monospace, monospace';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
+      ctx.font = 'bold 24px "Press Start 2P", monospace';
       ctx.textAlign = 'center';
       ctx.fillText('CAPTURADO', W / 2, H / 2);
       ctx.textAlign = 'left';
-      ctx.font = '14px ui-monospace, monospace';
+      ctx.font = '14px "Press Start 2P", monospace';
     }
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd166';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.fillText(`${zone?.name ?? 'Campo'} · ${state.checkpoints} entregas`, W / 2, 22);
     ctx.textAlign = 'right';
-    ctx.fillStyle = state.time < 15 ? '#ff4d6d' : '#7df9ff';
+    ctx.fillStyle = state.time < 15 ? ARCADE_PALETTE.rose : ARCADE_PALETTE.cyan;
     ctx.fillText(`T ${state.time.toFixed(1)}`, W - 10, 22);
 
     ctx.textAlign = 'center';
-    ctx.font = '14px ui-monospace, monospace';
-    if (active !== undefined) {
-      ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      ctx.fillText(`${Math.round(carSpeed(active) * 0.47)} km/h`, W / 2, H - 48);
-      ctx.fillStyle = 'rgba(255,255,255,0.65)';
-      ctx.fillText('E: bajar  ·  Espacio: freno de mano', W / 2, H - 26);
-    } else if (state.player.nearCar >= 0) {
-      ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      ctx.fillText('E: entrar al coche', W / 2, H - 26);
-    } else {
-      ctx.fillStyle = 'rgba(255,255,255,0.65)';
-      ctx.fillText('Busca el aro cian', W / 2, H - 26);
-    }
-    ctx.textAlign = 'start';
-    ctx.restore();
-  },
-
-  observe(state) {
-    const player = state.player;
-    const car = player.inCar >= 0 ? state.cars[player.inCar] : undefined;
-    const speed = car === undefined ? 0 : carSpeed(car) / GTA2D.vehicle.maxSpeed;
-    const dx = state.target.x - player.x;
-    const dy = state.target.y - player.y;
-    const distance = Math.hypot(dx, dy);
-    const nearest = nearestCar(state, player.x, player.y, 600);
-    return new Float32Array([
-      clamp(speed, 0, 1),
-      Math.sin(player.angle),
-      Math.cos(player.angle),
-      clamp(distance / 1500, 0, 1),
-      clamp(state.time / GTA2D.maxTime, 0, 1),
-      player.inCar >= 0 ? 1 : 0,
-      clamp(state.checkpoints / 10, 0, 1),
-      clamp(nearest < 0 ? 1 : 1 - Math.hypot(state.cars[nearest]!.x - player.x, state.cars[nearest]!.y - player.y) / 600, 0, 1),
-      clamp(dx / 800, -1, 1),
-      clamp(dy / 800, -1, 1),
-      state.over ? 1 : 0,
-    ]);
-  },
-
-  rules: singlePlayerRules<GtaState>((state) => state.score + Math.floor(state.distance / 40)),
-});
-
-/** Semilla de la ciudad de un estado; útil para pruebas de generación. */
-export function gta2dTargetDistance(state: GtaState): number {
-  return Math.hypot(state.target.x - state.player.x, state.target.y - state.player.y);
-}
+    ctx.font = '14px "Press Start 2P", monospace';

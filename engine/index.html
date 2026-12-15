@@ -9,7 +9,7 @@
     <!-- JSON-LD en línea y el script anti-FOUC necesitan 'unsafe-inline' en script-src. -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ws: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <title>Arcade Engine · 33 juegos</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -96,6 +96,13 @@
         }
       })();
     </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"
+      rel="stylesheet"
+      crossorigin="anonymous"
+    />
     <link rel="stylesheet" href="./demo/hub.css" />
   </head>
   <body>
@@ -239,9 +246,12 @@
             Jugadores: — · Espectadores: —
           </p>
         </section>
-        <canvas id="screen" width="1024" height="700" aria-label="Pantalla del juego">
-          Tu navegador no admite canvas.
-        </canvas>
+        <div class="cabinet">
+          <canvas id="screen" width="1024" height="700" aria-label="Pantalla del juego">
+            Tu navegador no admite canvas.
+          </canvas>
+          <div class="crt-overlay" aria-hidden="true"></div>
+        </div>
         <div
           id="touch-actions"
           class="touch-actions"

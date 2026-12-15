@@ -6,6 +6,7 @@ import { singlePlayerRules } from '../../game/rules.js';
 import { COLLISION_SERVICE, type CollisionService, type AABB } from '../../sim/collision.js';
 import { PATHFINDING_SERVICE, type PathfindingService } from '../../sim/pathfinding.js';
 
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const PACMAN = {
   cols: 28,
   rows: 31,
@@ -666,7 +667,7 @@ export const pacmanGame = defineGame<PacmanState>({
     const H = PACMAN.rows * cs;
     ctx.save();
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, W, H);
 
     for (let row = 0; row < state.maze.length; row++) {
@@ -677,8 +678,11 @@ export const pacmanGame = defineGame<PacmanState>({
         const x = col * cs;
         const y = row * cs;
         if (ch === 'W') {
+          ctx.shadowColor = '#3a8fd4';
+          ctx.shadowBlur = 6;
           ctx.fillStyle = '#102953';
           ctx.fillRect(x, y, cs, cs);
+          ctx.shadowBlur = 0;
           ctx.strokeStyle = '#3a8fd4';
           ctx.lineWidth = 1.5;
           ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3);
@@ -686,12 +690,12 @@ export const pacmanGame = defineGame<PacmanState>({
           ctx.fillStyle = '#180c28';
           ctx.fillRect(x, y, cs, cs);
         } else if (ch === '.') {
-          ctx.fillStyle = '#ffc857';
+          ctx.fillStyle = ARCADE_PALETTE.points;
           ctx.beginPath();
           ctx.arc(x + cs / 2, y + cs / 2, 2.4, 0, Math.PI * 2);
           ctx.fill();
         } else if (ch === 'o') {
-          ctx.fillStyle = '#ff3fa4';
+          ctx.fillStyle = ARCADE_PALETTE.rose;
           ctx.beginPath();
           ctx.arc(x + cs / 2, y + cs / 2, 5.2, 0, Math.PI * 2);
           ctx.fill();
@@ -702,7 +706,7 @@ export const pacmanGame = defineGame<PacmanState>({
     if (state.fruit !== null) {
       const fx = PACMAN.fruitPos.col * cs;
       const fy = PACMAN.fruitPos.row * cs;
-      ctx.fillStyle = '#ff3fa4';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.beginPath();
       ctx.arc(fx - 5, fy + 3, 6, 0, Math.PI * 2);
       ctx.arc(fx + 5, fy + 3, 6, 0, Math.PI * 2);
@@ -710,15 +714,15 @@ export const pacmanGame = defineGame<PacmanState>({
     }
 
     const ghostColors: Record<string, string> = {
-      blinky: '#ff4d5e',
+      blinky: ARCADE_PALETTE.rose,
       pinky: '#ff8bd1',
-      inky: '#5ef2ff',
-      clyde: '#ffc857',
+      inky: ARCADE_PALETTE.cyan,
+      clyde: ARCADE_PALETTE.points,
     };
     for (const ghost of state.ghosts) {
       if (ghost.mode === 'eyes') continue;
       const r = cs * 0.46;
-      ctx.fillStyle = ghost.mode === 'fright' ? '#3a6cff' : (ghostColors[ghost.name] ?? '#ff4d5e');
+      ctx.fillStyle = ghost.mode === 'fright' ? '#3a6cff' : (ghostColors[ghost.name] ?? ARCADE_PALETTE.rose);
       ctx.beginPath();
       ctx.arc(ghost.x, ghost.y - r * 0.1, r, Math.PI, 0);
       ctx.lineTo(ghost.x + r, ghost.y + r * 0.65);
@@ -728,7 +732,7 @@ export const pacmanGame = defineGame<PacmanState>({
       ctx.lineTo(ghost.x - r, ghost.y + r * 0.65);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#f5f8ff';
+      ctx.fillStyle = ARCADE_PALETTE.ink;
       ctx.fillRect(ghost.x - r * 0.55, ghost.y - r * 0.3, r * 0.35, r * 0.4);
       ctx.fillRect(ghost.x + r * 0.2, ghost.y - r * 0.3, r * 0.35, r * 0.4);
       ctx.fillStyle = '#1737a8';
@@ -750,10 +754,10 @@ export const pacmanGame = defineGame<PacmanState>({
 
     ctx.fillStyle = 'rgba(5,6,15,0.88)';
     ctx.fillRect(0, 0, W, 22);
-    ctx.fillStyle = '#5ef2ff';
-    ctx.font = '14px monospace';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
+    ctx.font = '14px "Press Start 2P", monospace';
     ctx.fillText(`PAC  ${String(state.score).padStart(6, '0')}  L${state.level}  x${state.lives}`, 8, 16);
-    ctx.fillStyle = '#ff3fa4';
+    ctx.fillStyle = ARCADE_PALETTE.rose;
     ctx.fillText(`${state.dotsLeft} dots`, W - 90, 16);
     ctx.restore();
   },

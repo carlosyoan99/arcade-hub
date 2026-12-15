@@ -624,7 +624,7 @@ function drawWithoutRender(
   target.fillStyle = '#080a12';
   target.fillRect(0, 0, width, height);
   target.fillStyle = '#9aa3bd';
-  target.font = '15px ui-monospace, monospace';
+  target.font = '15px "Press Start 2P", monospace';
   target.textAlign = 'center';
   target.fillText('Este juego corre en modo lógica; render en preparación.', width / 2, height / 2);
   target.textAlign = 'left';
@@ -941,8 +941,19 @@ function mount(game: GameDefinition<object>, seed: number, options: MountOptions
       if (event.type === checkpointEvent) {
         saveRunCheckpoint(game.id);
       } else if (event.type === 'gameOver' || event.type === 'win' || event.type === 'lose' || event.type === 'crash') {
+        // En GTA 2D, 'crash' es un impacto de vehículo (juice), no fin de
+        // partida; 'gameOver' llega con 'busted' y ya muestra su panel.
+        if (game.id === 'gta2d' && event.type !== 'gameOver') {
+          continue;
+        }
         runSaveFor(game.id).clear();
         updateContinueButton(game.id);
+        if (game.id !== 'gta2d') {
+          const state = simulation.state as { score?: number };
+          const score = typeof state.score === 'number' ? state.score : null;
+          showRunResult(score === null ? 'Partida terminada' : `Puntuación: ${score}`);
+          status.textContent = `${game.meta.title} terminado · pulsa Reintentar`;
+        }
       }
     }
   });

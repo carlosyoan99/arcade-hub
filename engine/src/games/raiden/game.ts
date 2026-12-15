@@ -6,6 +6,7 @@ import { singlePlayerRules } from '../../game/rules.js';
 import type { CollisionService } from '../../sim/collision.js';
 
 /** Raiden — shmup vertical: 5 armas, 7 sectores, patrones de jefe y bombas expansivas. */
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const RAIDEN = {
   width: 720,
   height: 640,
@@ -661,14 +662,14 @@ export const raidenGame = defineGame<RaidenState>({
     if (!ctx || typeof ctx.clearRect !== 'function') return;
     ctx.save();
     ctx.clearRect(0, 0, RAIDEN.width, RAIDEN.height);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, RAIDEN.width, RAIDEN.height);
 
     // Carriles laterales fuera del área de juego.
-    ctx.fillStyle = '#0b1220';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, RAIDEN.playLeft, RAIDEN.height);
     ctx.fillRect(RAIDEN.playRight, 0, RAIDEN.width - RAIDEN.playRight, RAIDEN.height);
-    ctx.strokeStyle = '#16233a';
+    ctx.strokeStyle = ARCADE_PALETTE.line;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(RAIDEN.playLeft, 0);
@@ -676,7 +677,7 @@ export const raidenGame = defineGame<RaidenState>({
     ctx.moveTo(RAIDEN.playRight, 0);
     ctx.lineTo(RAIDEN.playRight, RAIDEN.height);
     ctx.stroke();
-    ctx.fillStyle = '#16233a';
+    ctx.fillStyle = ARCADE_PALETTE.line;
     for (let i = 0; i < 44; i++) {
       const sx = RAIDEN.playLeft + ((i * 149) % RAIDEN.playWidth);
       const sy = (i * 91 + state.ticks * 3) % RAIDEN.height;
@@ -685,27 +686,27 @@ export const raidenGame = defineGame<RaidenState>({
 
     ctx.lineWidth = 2;
     for (const enemy of state.enemies) {
-      ctx.strokeStyle = enemy.type === 'ship' ? '#5ef2ff' : '#ff3fa4';
+      ctx.strokeStyle = enemy.type === 'ship' ? ARCADE_PALETTE.cyan : ARCADE_PALETTE.rose;
       ctx.beginPath();
       ctx.arc(enemy.x, enemy.y, enemy.r, 0, Math.PI * 2);
       ctx.stroke();
     }
     for (const pickup of state.pickups) {
-      ctx.fillStyle = '#38f5a3';
+      ctx.fillStyle = ARCADE_PALETTE.primary;
       ctx.fillRect(pickup.x - 6, pickup.y - 6, 12, 12);
     }
     for (const bullet of state.bullets) {
-      ctx.fillStyle = bullet.heavy ? '#ff3fa4' : '#ffd166';
+      ctx.fillStyle = bullet.heavy ? ARCADE_PALETTE.rose : ARCADE_PALETTE.points;
       ctx.fillRect(bullet.x - 2, bullet.y - 8, 4, 16);
     }
     for (const bullet of state.enemyBullets) {
-      ctx.fillStyle = '#ff3fa4';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillRect(bullet.x - 2, bullet.y - 6, 4, 12);
     }
 
     // Bombas: anillo expansivo ligado al estado, sin sistema de partículas propio.
     for (const bomb of state.bombs) {
-      ctx.strokeStyle = '#ffd166';
+      ctx.strokeStyle = ARCADE_PALETTE.points;
       ctx.globalAlpha = Math.max(0, bomb.ttl / RAIDEN.bombTtl);
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -719,7 +720,7 @@ export const raidenGame = defineGame<RaidenState>({
       ctx.save();
       ctx.translate(boss.x, boss.y);
       ctx.rotate((state.ticks / 60) * (boss.phase % 2 === 0 ? 1 : -1));
-      ctx.strokeStyle = '#ff3fa4';
+      ctx.strokeStyle = ARCADE_PALETTE.rose;
       ctx.lineWidth = 3;
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
@@ -732,9 +733,9 @@ export const raidenGame = defineGame<RaidenState>({
       ctx.closePath();
       ctx.stroke();
       ctx.restore();
-      ctx.fillStyle = '#16233a';
+      ctx.fillStyle = ARCADE_PALETTE.line;
       ctx.fillRect(RAIDEN.playLeft + 30, 10, RAIDEN.playWidth - 60, 6);
-      ctx.fillStyle = '#ff3fa4';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillRect(
         RAIDEN.playLeft + 30,
         10,
@@ -749,7 +750,9 @@ export const raidenGame = defineGame<RaidenState>({
     ctx.save();
     ctx.globalAlpha = blink;
     ctx.translate(player.x, player.y);
-    ctx.strokeStyle = '#5ef2ff';
+    ctx.shadowColor = ARCADE_PALETTE.cyan;
+    ctx.shadowBlur = 10;
+    ctx.strokeStyle = ARCADE_PALETTE.cyan;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, -14);
@@ -758,24 +761,25 @@ export const raidenGame = defineGame<RaidenState>({
     ctx.lineTo(-12, 11);
     ctx.closePath();
     ctx.stroke();
+    ctx.shadowBlur = 0;
     ctx.restore();
 
-    ctx.font = '16px monospace';
+    ctx.font = '16px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#5ef2ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`PTS ${state.score}`, 12, 24);
     ctx.fillText(`VIDAS ${state.lives}  BOMBAS ${state.bombsLeft}`, 12, 44);
     ctx.textAlign = 'right';
     ctx.fillText(`SECTOR ${state.stage}`, RAIDEN.width - 12, 24);
     if (state.selecting) {
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#ffd166';
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.fillText(`ARMA: ${state.weapon}`, RAIDEN.width / 2, RAIDEN.height - 22);
     }
     if (state.paused || state.over || state.won) {
       ctx.textAlign = 'center';
-      ctx.font = 'bold 32px monospace';
-      ctx.fillStyle = '#ff3fa4';
+      ctx.font = 'bold 32px "Press Start 2P", monospace';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillText(state.won ? 'VICTORIA' : state.over ? 'FIN' : 'PAUSA', RAIDEN.width / 2, RAIDEN.height / 2);
     }
     ctx.restore();

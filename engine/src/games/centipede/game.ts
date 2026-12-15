@@ -1,6 +1,7 @@
 import type { StepContext } from '../../core/simulation.js';
 import { clamp, dist2, manhattan, normalize2 } from '../../core/math.js';
 import { defineGame } from '../../game/contract.js';
+import { ARCADE_PALETTE } from '../../core/palette.js';
 import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 import type { CollisionService } from '../../sim/collision.js';
@@ -94,6 +95,10 @@ export interface CentipedeState {
   score: number;
   lives: number;
   wave: number;
+  /** Oleadas superadas sin perder una vida: objetivo de ronda. */
+  flawlessWaves: number;
+  /** Vidas al empezar la oleada actual. */
+  livesAtWaveStart: number;
   over: boolean;
   paused: boolean;
   ticks: number;
@@ -147,7 +152,10 @@ function totalSegments(state: CentipedeState): number {
 
 function spawnCentipede(state: CentipedeState, ctx: StepContext, length: number): void {
   const pattern = ctx.progression.nextPattern() ?? 'snake';
-  const size = Math.min(CENTIPEDE.maxSegments, length + (pattern === 'snake' ? 2 : 0));
+  const size = Math.min(
+    CENTIPEDE.maxSegments,
+    length + (pattern === 'snake' ? 2 : 0) + (pattern === 'zigzag' ? 1 : 0),
+  );
   const startCol = ctx.rng.int(CENTIPEDE.cols - size - 2) + 1;
   const segments: Segment[] = [];
   for (let i = 0; i < size; i++) {
@@ -165,6 +173,9 @@ function spawnCentipede(state: CentipedeState, ctx: StepContext, length: number)
   }
   if (pattern === 'mushroom') {
     spawnMushrooms(state, ctx, 4 + Math.round(ctx.progression.state.hazard * 6));
+  }
+  if (pattern === 'storm' && state.spider === null) {
+    spawnSpider(state, ctx);
   }
 }
 
@@ -200,7 +211,15 @@ function spawnSpider(state: CentipedeState, ctx: StepContext): void {
 }
 
 function nextWave(state: CentipedeState, ctx: StepContext): void {
+  if (state.lives === state.livesAtWaveStart) {
+    const bonus = 100 + state.wave * 25;
+    state.flawlessWaves++;
+    state.score += bonus;
+    state.progress += bonus;
+    ctx.emit('flawlessWave', { wave: state.wave, bonus });
+  }
   state.wave++;
+  state.livesAtWaveStart = state.lives;
   state.progress += 100;
   spawnMushrooms(state, ctx, 15);
   spawnCentipede(
@@ -235,6 +254,8 @@ function reset(state: CentipedeState, ctx: StepContext): void {
   state.score = 0;
   state.lives = CENTIPEDE.startLives;
   state.wave = 1;
+  state.flawlessWaves = 0;
+  state.livesAtWaveStart = CENTIPEDE.startLives;
   state.over = false;
   state.paused = false;
   state.ticks = 0;
@@ -317,7 +338,7 @@ export const centipedeGame = defineGame<CentipedeState>({
     ],
     pointsPerLevel: 200,
     dda: { enabled: true, window: 420, maxAdjust: 0.08 },
-    patterns: ['snake', 'spider', 'mushroom'],
+    patterns: ['snake', 'spider', 'mushroom', 'zigzag', 'storm'],
     avoidRepeat: 2,
   },
 
@@ -333,6 +354,8 @@ export const centipedeGame = defineGame<CentipedeState>({
       score: 0,
       lives: CENTIPEDE.startLives,
       wave: 1,
+      flawlessWaves: 0,
+      livesAtWaveStart: CENTIPEDE.startLives,
       over: false,
       paused: false,
       ticks: 0,
@@ -638,12 +661,12 @@ export const centipedeGame = defineGame<CentipedeState>({
     if (!ctx || typeof ctx.clearRect !== 'function') return;
     ctx.save();
     ctx.clearRect(0, 0, CENTIPEDE.width, CENTIPEDE.height);
-    ctx.fillStyle = '#080b1c';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, CENTIPEDE.width, CENTIPEDE.height);
 
     // Límite de la zona inferior del jugador.
     const zoneY = CENTIPEDE.height * CENTIPEDE.playerTopRatio;
-    ctx.strokeStyle = '#16233a';
+    ctx.strokeStyle = ARCADE_PALETTE.line;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, zoneY);
@@ -655,10 +678,13 @@ export const centipedeGame = defineGame<CentipedeState>({
     for (const mushroom of state.mushrooms) {
       const mx = mushroom.gx * CENTIPEDE.cell + CENTIPEDE.cell / 2;
       const my = mushroom.gy * CENTIPEDE.cell + CENTIPEDE.cell / 2;
-      ctx.strokeStyle = mushroom.poisoned ? '#ff3fa4' : '#38f5a3';
+      ctx.shadowColor = mushroom.poisoned ? ARCADE_PALETTE.rose : ARCADE_PALETTE.primary;
+      ctx.shadowBlur = 6;
+      ctx.strokeStyle = mushroom.poisoned ? ARCADE_PALETTE.rose : ARCADE_PALETTE.primary;
       ctx.beginPath();
       ctx.arc(mx, my - 1, 5, Math.PI, 0);
       ctx.stroke();
+      ctx.shadowBlur = 0;
       ctx.beginPath();
       ctx.moveTo(mx, my - 1);
       ctx.lineTo(mx, my + 6);
@@ -667,14 +693,17 @@ export const centipedeGame = defineGame<CentipedeState>({
 
     for (const chain of state.centipedes) {
       for (const segment of chain.segments) {
-        ctx.fillStyle = segment.isHead ? '#ffd166' : '#5ef2ff';
+        ctx.shadowColor = segment.isHead ? ARCADE_PALETTE.points : ARCADE_PALETTE.cyan;
+        ctx.shadowBlur = segment.isHead ? 10 : 4;
+        ctx.fillStyle = segment.isHead ? ARCADE_PALETTE.points : ARCADE_PALETTE.cyan;
         ctx.beginPath();
         ctx.arc(segment.x, segment.y, segment.isHead ? 8 : 5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.shadowBlur = 0;
       }
     }
     if (state.spider) {
-      ctx.strokeStyle = '#ff3fa4';
+      ctx.strokeStyle = ARCADE_PALETTE.rose;
       ctx.beginPath();
       ctx.moveTo(state.spider.x - 10, state.spider.y);
       ctx.lineTo(state.spider.x + 10, state.spider.y);
@@ -683,14 +712,14 @@ export const centipedeGame = defineGame<CentipedeState>({
       ctx.stroke();
     }
     if (state.flea) {
-      ctx.fillStyle = '#ffb347';
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.fillRect(state.flea.x - 4, state.flea.y - 6, 8, 12);
     }
     if (state.scorpion) {
-      ctx.fillStyle = '#ff3fa4';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillRect(state.scorpion.x - 8, state.scorpion.y - 4, 16, 8);
     }
-    ctx.fillStyle = '#ffd166';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     for (const bullet of state.bullets) ctx.fillRect(bullet.x - 2, bullet.y - 6, 4, 12);
 
     // Destello breve de invulnerabilidad del jugador.
@@ -698,7 +727,9 @@ export const centipedeGame = defineGame<CentipedeState>({
     ctx.save();
     ctx.globalAlpha = blink;
     ctx.translate(state.player.x, state.player.y);
-    ctx.strokeStyle = '#5ef2ff';
+    ctx.shadowColor = ARCADE_PALETTE.cyan;
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = ARCADE_PALETTE.cyan;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, -11);
@@ -707,19 +738,22 @@ export const centipedeGame = defineGame<CentipedeState>({
     ctx.lineTo(-9, 9);
     ctx.closePath();
     ctx.stroke();
+    ctx.shadowBlur = 0;
     ctx.restore();
 
-    ctx.font = '16px monospace';
+    ctx.font = '16px "Press Start 2P", monospace';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#5ef2ff';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillText(`PTS ${state.score}`, 12, 22);
     ctx.fillText(`VIDAS ${state.lives}`, 12, 42);
     ctx.textAlign = 'right';
     ctx.fillText(`OLEADA ${state.wave}`, CENTIPEDE.width - 12, 22);
+    ctx.fillStyle = ARCADE_PALETTE.points;
+    ctx.fillText(`PERFECT ${state.flawlessWaves}`, CENTIPEDE.width - 12, 42);
     if (state.paused || state.over) {
       ctx.textAlign = 'center';
-      ctx.font = 'bold 32px monospace';
-      ctx.fillStyle = '#ff3fa4';
+      ctx.font = 'bold 32px "Press Start 2P", monospace';
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.fillText(state.over ? 'FIN' : 'PAUSA', CENTIPEDE.width / 2, CENTIPEDE.height / 2);
     }
     ctx.restore();

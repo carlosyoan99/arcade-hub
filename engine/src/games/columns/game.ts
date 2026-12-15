@@ -4,6 +4,7 @@ import { defineGame } from '../../game/contract.js';
 import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const COLUMNS = {
   cols: 6,
   rows: 12,
@@ -420,9 +421,9 @@ export const columnsGame = defineGame<ColumnsState>({
     const panelX = boardW + 16;
     const panelW = 140;
     const width = panelX + panelW;
-    const colors = ['#ff4d6d', '#fb923c', '#facc15', '#4ade80', '#22d3ee', '#c084fc', '#f8fafc', '#fde047', '#a855f7'];
+    const colors = [ARCADE_PALETTE.rose, ARCADE_PALETTE.points, ARCADE_PALETTE.points, ARCADE_PALETTE.primary, ARCADE_PALETTE.cyan, ARCADE_PALETTE.fuchsia, ARCADE_PALETTE.ink, '#fde047', '#a855f7'];
     ctx.clearRect(0, 0, width, boardH);
-    ctx.fillStyle = '#070b1c';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, width, boardH);
 
     ctx.strokeStyle = 'rgba(56,189,248,0.1)';
@@ -443,10 +444,13 @@ export const columnsGame = defineGame<ColumnsState>({
       const cx = col * cell + cell / 2;
       const cy = row * cell + cell / 2;
       const r = cell * 0.36;
+      ctx.shadowColor = colors[value] ?? colors[0]!;
+      ctx.shadowBlur = 8;
       ctx.fillStyle = colors[value] ?? colors[0]!;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       ctx.beginPath();
       ctx.moveTo(cx - r * 0.55, cy - r * 0.15);
@@ -455,18 +459,18 @@ export const columnsGame = defineGame<ColumnsState>({
       ctx.closePath();
       ctx.fill();
       if (flash) {
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = ARCADE_PALETTE.white;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(cx, cy, r + 1, 0, Math.PI * 2);
         ctx.stroke();
       }
       if (value === COLUMNS.special.flash) {
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = ARCADE_PALETTE.white;
         ctx.fillRect(cx - 2, cy - 6, 4, 12);
         ctx.fillRect(cx - 6, cy - 2, 12, 4);
       } else if (value === COLUMNS.special.lightning) {
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = ARCADE_PALETTE.white;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(cx - 3, cy - 7);
@@ -476,7 +480,7 @@ export const columnsGame = defineGame<ColumnsState>({
       } else if (value === COLUMNS.special.poison) {
         ctx.save();
         ctx.setLineDash([3, 3]);
-        ctx.strokeStyle = '#f8fafc';
+        ctx.strokeStyle = ARCADE_PALETTE.ink;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
@@ -496,8 +500,8 @@ export const columnsGame = defineGame<ColumnsState>({
       gem(state.piece.col, state.piece.row + i, state.piece.gems[i]!, false);
     }
 
-    ctx.font = 'bold 14px monospace';
-    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 14px "Press Start 2P", monospace';
+    ctx.fillStyle = ARCADE_PALETTE.muted;
     ctx.fillText('NEXT', panelX + 8, 24);
     if (state.nextGem >= 0) {
       const cx = panelX + panelW / 2;
@@ -512,8 +516,8 @@ export const columnsGame = defineGame<ColumnsState>({
       ctx.arc(cx - r * 0.3, cy - r * 0.35, r * 0.24, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = '#e2e8f0';
-    ctx.font = 'bold 13px monospace';
+    ctx.fillStyle = ARCADE_PALETTE.ink;
+    ctx.font = 'bold 13px "Press Start 2P", monospace';
     ctx.fillText(`PTS ${state.score}`, panelX + 8, boardH - 72);
     ctx.fillText(`LV ${state.level}`, panelX + 8, boardH - 52);
     ctx.fillText(`CHAIN ${state.maxChain}`, panelX + 8, boardH - 32);

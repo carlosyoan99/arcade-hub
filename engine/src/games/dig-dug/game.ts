@@ -6,6 +6,7 @@ import { singlePlayerRules } from '../../game/rules.js';
 import { COLLISION_SERVICE, type CollisionService, type AABB } from '../../sim/collision.js';
 import { PATHFINDING_SERVICE, type PathfindingService } from '../../sim/pathfinding.js';
 
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const DIGDUG = {
   cols: 20,
   rows: 22,
@@ -560,7 +561,7 @@ export const digDugGame = defineGame<DigDugState>({
     const H = DIGDUG.rows * gs;
     ctx.save();
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, W, H);
 
     for (let r = 0; r < DIGDUG.rows; r++) {
@@ -575,9 +576,9 @@ export const digDugGame = defineGame<DigDugState>({
           ctx.lineWidth = 1;
           ctx.strokeRect(x + 0.5, y + 0.5, gs - 1, gs - 1);
         } else if (tile === DIGDUG.rock) {
-          ctx.fillStyle = '#070a12';
+          ctx.fillStyle = ARCADE_PALETTE.bg;
           ctx.fillRect(x, y, gs, gs);
-          ctx.fillStyle = '#ffc857';
+          ctx.fillStyle = ARCADE_PALETTE.points;
           ctx.beginPath();
           ctx.arc(x + gs / 2, y + gs / 2, gs * 0.42, 0, Math.PI * 2);
           ctx.fill();
@@ -589,13 +590,16 @@ export const digDugGame = defineGame<DigDugState>({
     }
 
     for (const fruit of state.fruits) {
-      ctx.fillStyle = '#ff5f9e';
+      ctx.shadowColor = ARCADE_PALETTE.rose;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = ARCADE_PALETTE.rose;
       ctx.beginPath();
       ctx.arc((fruit.c + 0.5) * gs, (fruit.r + 0.5) * gs, 5, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.shadowBlur = 0;
     for (const rock of state.fallingRocks) {
-      ctx.fillStyle = '#ffc857';
+      ctx.fillStyle = ARCADE_PALETTE.points;
       ctx.beginPath();
       ctx.arc((rock.c + 0.5) * gs, (rock.r + 0.5) * gs, gs * 0.42, 0, Math.PI * 2);
       ctx.fill();
@@ -606,7 +610,7 @@ export const digDugGame = defineGame<DigDugState>({
       const ex = (enemy.c + 0.5) * gs;
       const ey = (enemy.r + 0.5) * gs;
       const radius = gs * (0.32 + enemy.inflation * 0.16);
-      ctx.fillStyle = enemy.type === 'fygar' ? '#ff8a3d' : '#ff3fa4';
+      ctx.fillStyle = enemy.type === 'fygar' ? ARCADE_PALETTE.points : ARCADE_PALETTE.rose;
       ctx.beginPath();
       ctx.arc(ex, ey, radius, 0, Math.PI * 2);
       ctx.fill();
@@ -623,7 +627,7 @@ export const digDugGame = defineGame<DigDugState>({
         ctx.arc(ex + 5, ey - radius, 3, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = enemy.stunned > 0 ? '#ffc857' : '#f5f8ff';
+      ctx.fillStyle = enemy.stunned > 0 ? ARCADE_PALETTE.points : ARCADE_PALETTE.ink;
       ctx.fillRect(ex - 5, ey - 3, 3, 3);
       ctx.fillRect(ex + 2, ey - 3, 3, 3);
     }
@@ -631,7 +635,7 @@ export const digDugGame = defineGame<DigDugState>({
     if (state.pumpTarget !== null) {
       const target = state.enemies[state.pumpTarget];
       if (target !== undefined && target.alive) {
-        ctx.strokeStyle = '#5ef2ff';
+        ctx.strokeStyle = ARCADE_PALETTE.cyan;
         ctx.lineWidth = 2 + state.pumpProgress * 3;
         ctx.beginPath();
         ctx.moveTo((state.c + 0.5) * gs, (state.r + 0.5) * gs);
@@ -642,13 +646,13 @@ export const digDugGame = defineGame<DigDugState>({
 
     const px = (state.c + 0.5) * gs;
     const py = (state.r + 0.5) * gs;
-    ctx.fillStyle = state.invincibleTimer > 0 ? '#b6f7ff' : '#5ef2ff';
+    ctx.fillStyle = state.invincibleTimer > 0 ? ARCADE_PALETTE.cyan : ARCADE_PALETTE.cyan;
     ctx.beginPath();
     ctx.arc(px, py, gs * 0.34, 0, Math.PI * 2);
     ctx.fill();
     const dc = DC[state.dir] ?? 0;
     const dr = DR[state.dir] ?? 0;
-    ctx.fillStyle = '#ffc857';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.beginPath();
     ctx.moveTo(px + dc * gs * 0.75 - dr * 4, py + dr * gs * 0.75 - dc * 4);
     ctx.lineTo(px + dc * gs * 0.75 + dr * 4, py + dr * gs * 0.75 + dc * 4);
@@ -658,8 +662,8 @@ export const digDugGame = defineGame<DigDugState>({
 
     ctx.fillStyle = 'rgba(5,6,15,0.88)';
     ctx.fillRect(0, 0, W, 20);
-    ctx.fillStyle = '#5ef2ff';
-    ctx.font = '13px monospace';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
+    ctx.font = '13px "Press Start 2P", monospace';
     ctx.fillText(`DIG  L${state.level}  x${state.lives}  ${String(state.score).padStart(6, '0')}`, 6, 15);
     ctx.restore();
   },

@@ -1,4 +1,4 @@
-# Auditoría estática de código — v0.3.0-beta.0 (pre-RC)
+# Auditoría estática de código — v0.3.1-beta.0 (pre-RC)
 
 > 29-nov-2026 · **Auditoría de solo lectura**. Único archivo escrito en el repo: este informe.
 > Alcance: `engine/src/**` (32 juegos + `core`, `sim`, `ai`, `progression`, `game`, `net` y capas de apoyo), `server/**`, `protocol/**`.

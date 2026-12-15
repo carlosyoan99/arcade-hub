@@ -5,6 +5,7 @@ import { handleLifecycle } from '../../game/lifecycle.js';
 import { singlePlayerRules } from '../../game/rules.js';
 import { COLLISION_SERVICE, type CollisionService } from '../../sim/collision.js';
 
+import { ARCADE_PALETTE } from '../../core/palette.js';
 export const BURGER = {
   width: 400,
   height: 400,
@@ -406,7 +407,7 @@ export const burgerTimeGame = defineGame<BurgerState>({
     const H = BURGER.height;
     ctx.save();
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, W, H);
 
     for (let i = 1; i < state.platforms.length; i++) {
@@ -432,27 +433,30 @@ export const burgerTimeGame = defineGame<BurgerState>({
     }
 
     for (const platform of state.platforms) {
-      ctx.strokeStyle = '#5ef2ff';
+      ctx.shadowColor = ARCADE_PALETTE.cyan;
+      ctx.shadowBlur = 8;
+      ctx.strokeStyle = ARCADE_PALETTE.cyan;
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(0, platform.y);
       ctx.lineTo(W, platform.y);
       ctx.stroke();
+      ctx.shadowBlur = 0;
       for (const gx of platform.gaps) {
-        ctx.fillStyle = '#05060f';
+        ctx.fillStyle = ARCADE_PALETTE.bg;
         ctx.fillRect(gx - 12, platform.y - 6, 24, 12);
       }
     }
 
     const ingredientColors: Record<number, string> = {
-      [BURGER.bunBot]: '#ffc857',
-      [BURGER.patty]: '#ff3fa4',
+      [BURGER.bunBot]: ARCADE_PALETTE.points,
+      [BURGER.patty]: ARCADE_PALETTE.rose,
       [BURGER.tomato]: '#ff5f5f',
-      [BURGER.lettuce]: '#3fd07a',
+      [BURGER.lettuce]: ARCADE_PALETTE.primary,
       [BURGER.bunTop]: '#ffd98a',
     };
     for (const ingredient of state.ingredients) {
-      ctx.fillStyle = ingredientColors[ingredient.type] ?? '#5ef2ff';
+      ctx.fillStyle = ingredientColors[ingredient.type] ?? ARCADE_PALETTE.cyan;
       ctx.fillRect(ingredient.x - BURGER.ingredientW / 2, ingredient.y - BURGER.ingredientH / 2,
         BURGER.ingredientW, BURGER.ingredientH);
       ctx.strokeStyle = 'rgba(255,255,255,0.35)';
@@ -463,38 +467,38 @@ export const burgerTimeGame = defineGame<BurgerState>({
 
     for (const enemy of state.enemies) {
       const color = enemy.stunned > 0
-        ? '#5ef2ff'
+        ? ARCADE_PALETTE.cyan
         : enemy.type === 'hotdog'
-          ? '#ff3fa4'
+          ? ARCADE_PALETTE.rose
           : enemy.type === 'pickle'
-            ? '#3fd07a'
-            : '#ffc857';
+            ? ARCADE_PALETTE.primary
+            : ARCADE_PALETTE.points;
       const ey = platY(enemy.plat) - BURGER.playerH;
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(enemy.x, ey + BURGER.playerH / 2, 9, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#05060f';
+      ctx.fillStyle = ARCADE_PALETTE.bg;
       ctx.fillRect(enemy.x + enemy.facing * 3 - 2, ey + 7, 3, 3);
     }
 
     if (state.stunned <= 0) {
-      ctx.fillStyle = '#f5f8ff';
+      ctx.fillStyle = ARCADE_PALETTE.ink;
       ctx.fillRect(state.x - BURGER.playerW / 2, state.y - BURGER.playerH,
         BURGER.playerW, BURGER.playerH);
-      ctx.fillStyle = '#5ef2ff';
+      ctx.fillStyle = ARCADE_PALETTE.cyan;
       ctx.fillRect(state.x - BURGER.playerW / 2 - 2, state.y - BURGER.playerH - 6,
         BURGER.playerW + 4, 7);
-      ctx.fillStyle = '#05060f';
+      ctx.fillStyle = ARCADE_PALETTE.bg;
       ctx.fillRect(state.x + state.facing * 4 - 2, state.y - BURGER.playerH + 6, 3, 3);
     }
 
     ctx.fillStyle = 'rgba(5,6,15,0.88)';
     ctx.fillRect(0, 0, W, 22);
-    ctx.fillStyle = '#5ef2ff';
-    ctx.font = '14px monospace';
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
+    ctx.font = '14px "Press Start 2P", monospace';
     ctx.fillText(`BURGER  L${state.level}  x${state.lives}  ${String(state.score).padStart(5, '0')}`, 8, 16);
-    ctx.fillStyle = '#ffc857';
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.fillText(`${state.burgersCompleted} burgers`, W - 120, 16);
     ctx.restore();
   },

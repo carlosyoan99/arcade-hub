@@ -1,6 +1,7 @@
 import { defineGame } from '../../game/contract.js';
 import { handleLifecycle } from '../../game/lifecycle.js';
 import { clamp } from '../../core/math.js';
+import { ARCADE_PALETTE } from '../../core/palette.js';
 import type { StepContext } from '../../core/simulation.js';
 
 export const PONG = {
@@ -207,9 +208,21 @@ export const pongGame = defineGame<PongStateInternal>({
     const ctx = renderer as CanvasRenderingContext2D | null;
     if (!ctx || typeof ctx.clearRect !== 'function') return;
     ctx.clearRect(0, 0, PONG.width, PONG.height);
-    ctx.fillStyle = '#05060f';
+    ctx.fillStyle = ARCADE_PALETTE.bg;
     ctx.fillRect(0, 0, PONG.width, PONG.height);
-    ctx.fillStyle = '#5ef2ff';
+    // Linea central punteada.
+    ctx.strokeStyle = ARCADE_PALETTE.line;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 10]);
+    ctx.beginPath();
+    ctx.moveTo(PONG.width / 2, 0);
+    ctx.lineTo(PONG.width / 2, PONG.height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Palas con brillo.
+    ctx.shadowColor = ARCADE_PALETTE.cyan;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = ARCADE_PALETTE.cyan;
     ctx.fillRect(PONG.paddleInset, state.left - PONG.paddleHeight / 2, PONG.paddleWidth, PONG.paddleHeight);
     ctx.fillRect(
       PONG.width - PONG.paddleInset - PONG.paddleWidth,
@@ -217,11 +230,22 @@ export const pongGame = defineGame<PongStateInternal>({
       PONG.paddleWidth,
       PONG.paddleHeight,
     );
+    ctx.shadowBlur = 0;
+    // Bola con halo.
+    ctx.shadowColor = ARCADE_PALETTE.points;
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = ARCADE_PALETTE.points;
     ctx.beginPath();
     ctx.arc(state.ball.x, state.ball.y, PONG.ballRadius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.font = '32px monospace';
-    ctx.fillText(`${state.score[0]}  ${state.score[1]}`, PONG.width / 2 - 28, 48);
+    ctx.shadowBlur = 0;
+    // Marcador.
+    ctx.font = '32px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ARCADE_PALETTE.muted;
+    ctx.fillText(`${state.score[0]}`, PONG.width / 2 - 60, 48);
+    ctx.fillText(`${state.score[1]}`, PONG.width / 2 + 60, 48);
+    ctx.textAlign = 'left';
   },
 
   rules: {
